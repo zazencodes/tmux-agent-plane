@@ -14,8 +14,9 @@ windows, panes, layouts, names and parent links, the sidebar's `b` (Esc cancels,
 agents and tasks while a sidebar hook races the rebuild) and `restore --discard`.
 
 --claude also brings back a real Claude Code agent after a one-line turn, in a scratch folder under
-this checkout's target/ (inside Alex's trusted ~/pro), with the real HOME: same session id, name,
-session, window and layout. It never changes Claude settings or trust.
+this checkout's target/ with the current HOME. The checkout must already be trusted in Claude
+Code. The proof checks the session ID, name, session, window and layout and leaves Claude
+settings and trust intact.
 """
 import fcntl
 import json

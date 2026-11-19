@@ -116,7 +116,7 @@ Use `instructions` for rules that apply to every agent or `[spawn.<kind>].instru
 instructions = ["Start helpers with --in window in the current project."]
 
 [spawn.codex]
-instructions = ["Never use GPT-6-Astra (gpt-6-astra)."]
+instructions = ["Run cargo test before reporting Rust changes."]
 ```
 
 **6. Tell your agents.** Agents reach for raw tmux commands out of habit, even with the skill installed. One line in your global `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` fixes that:
@@ -397,7 +397,7 @@ New work joins the workspace it starts in. `spawn` into a pane or window stays i
 A task is a long-running command an agent starts through the plane: a dev server, a file watcher, a tunnel, a queue worker. Every agent sees the same list, so an agent that needs the dev server reuses the running one instead of starting another on a different port.
 
 ```bash
-tmux-agent-plane task start web --cwd ~/pro/site -- npm run dev
+tmux-agent-plane task start web --cwd /path/to/site -- npm run dev
 tmux-agent-plane task list
 tmux-agent-plane task read web --lines 100
 tmux-agent-plane task restart web

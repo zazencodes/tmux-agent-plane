@@ -38,43 +38,6 @@ local function test()
   end
 
   mode("normal")
-  if vim.env.PICKER_DOTFILES then
-    local dotfiles = vim.env.PICKER_DOTFILES .. "/nvim/lua/plugins/"
-    -- Capture lazy's declarations without loading plugins or installing anything.
-    local plugins
-    package.loaded.lazy = { setup = function(spec) plugins = spec end }
-    local stat = vim.uv.fs_stat
-    vim.uv.fs_stat = function(path)
-      if path == vim.fn.stdpath("data") .. "/lazy/lazy.nvim" then
-        return { type = "directory" }
-      end
-      return stat(path)
-    end
-    local ok, message = pcall(dofile, dotfiles .. "lazy.lua")
-    vim.uv.fs_stat = stat
-    assert(ok, message)
-    local local_plugin
-    for _, plugin in ipairs(plugins) do
-      if plugin.name == "tmux-agent-plane.nvim" then local_plugin = plugin end
-    end
-    assert(local_plugin and local_plugin.dir == vim.fn.expand("~/pro/tmux-agent-plane/extensions/nvim"))
-    assert(local_plugin.dependencies[1] == "nvim-telescope/telescope.nvim")
-    vim.opt.rtp:append(vim.env.PICKER_UI_SELECT)
-    vim.g.mapleader = " "
-    dofile(dotfiles .. "tele.lua")
-    dofile(dotfiles .. "keymaps.lua")
-    assert(vim.fn.maparg(" fs", "n"):lower() == ":telescope find_files<cr>", "fs changed")
-    assert(vim.fn.maparg(" fz", "n"):find("live_grep", 1, true), "fz changed")
-    local binding = vim.fn.maparg(" fa", "n", false, true)
-    assert(type(binding.callback) == "function", "Space f a missing")
-    binding.callback()
-    local configured_picker = require("telescope.actions.state").get_current_picker(vim.api.nvim_get_current_buf())
-    wait_for(function() return configured_picker.manager and configured_picker.manager:num_results() == 2 end, "Space f a results")
-    close(configured_picker)
-    -- Keep subsequent keyboard checks deterministic in the headless harness.
-    telescope.setup({ defaults = { sorting_strategy = "ascending", initial_mode = "normal" } })
-    write("config-checks", "PASS: local lazy plugin declaration; actual tele.lua extension load and Space f a callback; existing fs/fz mappings preserved")
-  end
   local picker = open(2)
   assert(picker:get_selection().display:find("cedar-review [orch]", 1, true), "orchestrator badge missing")
   -- Only the agents of Neovim's own workspace, which the title names.

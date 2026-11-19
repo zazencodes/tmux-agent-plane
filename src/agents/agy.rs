@@ -683,7 +683,7 @@ mod tests {
 
     #[test]
     fn live_presence_is_pid_scoped_and_read_only_watchers_are_ignored() {
-        let directory = Path::new("/Users/alex/.gemini/antigravity-cli/presence");
+        let directory = Path::new("/Users/user/.gemini/antigravity-cli/presence");
         let sessions = parse_presence(
             include_str!("../../tests/fixtures/agy/presence.lsof"),
             directory,
@@ -692,7 +692,7 @@ mod tests {
         assert_eq!(sessions.len(), 2);
         assert_eq!(sessions[&70892], ["26ea77b0-f31b-447b-ae72-d9495d596eea"]);
         assert_eq!(sessions[&49755], ["d0d83804-ad42-4bb7-840b-60618acdfdb1"]);
-        let watched = "p99\nf8\nar\nn/Users/alex/.gemini/antigravity-cli/presence/26ea77b0-f31b-447b-ae72-d9495d596eea.lock\n";
+        let watched = "p99\nf8\nar\nn/Users/user/.gemini/antigravity-cli/presence/26ea77b0-f31b-447b-ae72-d9495d596eea.lock\n";
         assert!(parse_presence(watched, directory).unwrap().is_empty());
         assert!(parse_presence("pwat\n", directory).is_err());
     }

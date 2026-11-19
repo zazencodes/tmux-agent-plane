@@ -6,9 +6,6 @@
     --telescope ~/.local/share/nvim/lazy/telescope.nvim \
     --plenary ~/.local/share/nvim/lazy/plenary.nvim
 
-For Alex's config, add --dotfiles /path/to/dotfiles --ui-select
-~/.local/share/nvim/lazy/telescope-ui-select.nvim.
-
 The index contains synthetic agents in inert shell panes. Neovim runs inside
 the originating pane with two attached PTY clients. Every CLI/tmux call stays
 on the private server and private state root. Artifacts remain in /tmp/tap-nvim-*.
@@ -36,8 +33,6 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--binary", type=Path, default=REPO / "target/debug/tmux-agent-plane")
 parser.add_argument("--telescope", type=Path, required=True)
 parser.add_argument("--plenary", type=Path, required=True)
-parser.add_argument("--dotfiles", type=Path, help="also validate Alex's Telescope wiring")
-parser.add_argument("--ui-select", type=Path, help="installed telescope-ui-select.nvim (with --dotfiles)")
 args = parser.parse_args()
 for path in (args.binary, args.telescope, args.plenary):
     assert path.exists(), path
@@ -58,9 +53,6 @@ ENV.pop("TMUX", None)
 for identity in ('CODEX_THREAD_ID', 'CODEX_SESSION_ID'):
     ENV.pop(identity, None)
 ENV.pop("TMUX_PANE", None)
-if args.dotfiles:
-    assert args.ui_select and args.ui_select.is_dir(), "--dotfiles requires --ui-select"
-    ENV.update(PICKER_DOTFILES=str(args.dotfiles.resolve()), PICKER_UI_SELECT=str(args.ui_select.resolve()))
 (ROOT / "home").mkdir()
 
 def executable(name, source):
@@ -198,8 +190,6 @@ try:
                   focus_calls=calls, routing_ok=routing_ok)
     (ROOT / "routing.json").write_text(json.dumps(report, indent=2))
     print((ROOT / "checks").read_text().strip())
-    if (ROOT / "config-checks").exists():
-        print((ROOT / "config-checks").read_text().strip())
     print(json.dumps(report, indent=2))
     assert routing_ok, "CLI focus switched the wrong client; see routing.json (Rust unchanged)"
     print("PASS: Neovim subprocess focus routes the exact pane to its originating client with a second client present")

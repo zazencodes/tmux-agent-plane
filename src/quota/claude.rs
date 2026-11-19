@@ -428,7 +428,7 @@ mod tests {
             macos: true,
             config_dir: None,
             home: dir.to_path_buf(),
-            user: "alex".into(),
+            user: "user".into(),
             marker: dir.join("quota-keychain-granted"),
             allow,
         }
@@ -568,7 +568,7 @@ mod tests {
         let dir = temp();
         let mut s = setup(&dir, false);
         assert_eq!(s.service(), "Claude Code-credentials");
-        s.config_dir = Some("/Users/alex/.claude-work".into());
+        s.config_dir = Some("/Users/user/.claude-work".into());
         let service = s.service();
         assert!(service.starts_with("Claude Code-credentials-"));
         assert_eq!(service.len(), "Claude Code-credentials-".len() + 8);
