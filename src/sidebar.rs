@@ -473,7 +473,7 @@ pub(crate) struct Sidebar {
     // Auto-naming setup is local UI state; it never performs periodic work.
     pub(crate) auto_name: crate::autoname_setup::Setup,
     pub(crate) help: crate::sidebar_help::Help,
-    /// `u`: the pinned quota panel, sidebar only; `i` opens its details.
+    /// `u`: cycles the quota summary, its details and hidden; sidebar only.
     pub(crate) quota: crate::quota::view::View,
     pub(crate) all_agents: Vec<Agent>,
     pub(crate) agents: Vec<Agent>,

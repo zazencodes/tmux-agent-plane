@@ -53,7 +53,7 @@ const SECTIONS: &[(&str, &[(&str, &str)])] = &[
         &[
             ("p", "Graph: who spawned whom"),
             ("t", "Background tasks"),
-            ("u", "Sidebar: expand quota"),
+            ("u", "Sidebar: cycle quota"),
             ("b", "Agents to restore"),
             ("h", "Recently closed sessions"),
             ("o", "Configure"),

@@ -519,19 +519,22 @@ mod tests {
         key(&mut sidebar, KeyCode::Char('t'));
         key(&mut sidebar, KeyCode::Char('p'));
         let u = KeyEvent::from(KeyCode::Char('u'));
-        assert!(sidebar.quota_key(u));
-        let screen = rendered(&mut sidebar);
         let quota_row = |screen: &str| screen.lines().position(|line| line.contains(" quota "));
-        assert!(
-            screen.contains("agents") && screen.contains("u collapse"),
-            "{screen}"
-        );
-        assert!(quota_row(&screen).unwrap() > 0);
         assert!(sidebar.quota_key(u));
         let screen = rendered(&mut sidebar);
         assert_eq!(quota_row(&screen), Some(13), "{screen}");
         assert!(!screen.contains("i details"));
         assert!(screen.contains("── quota ─"));
+        assert!(sidebar.quota_key(u));
+        let screen = rendered(&mut sidebar);
+        assert!(
+            screen.contains("agents") && screen.contains("u hide"),
+            "{screen}"
+        );
+        assert!(quota_row(&screen).unwrap() > 0);
+        assert!(sidebar.quota_key(u));
+        let screen = rendered(&mut sidebar);
+        assert!(!screen.contains("── quota"), "{screen}");
     }
 
     #[test]

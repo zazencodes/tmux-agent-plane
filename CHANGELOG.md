@@ -27,6 +27,8 @@ before 1.0, a breaking change bumps the minor version.
 
 - Configure lists Claude Code, Codex, Antigravity, Grok Build, Pi and OpenCode in that order.
 
+- `u` in the sidebar cycles quota through summary, details and hidden, so you can hide it again from the details.
+
 ## 0.8.1 - 2026-11-25
 
 ### Added

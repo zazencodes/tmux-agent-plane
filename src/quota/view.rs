@@ -1,4 +1,4 @@
-//! The sidebar's quota section: `u` expands or collapses details. It reads quota.json
+//! The sidebar's quota section: `u` cycles summary, details and hidden. It reads quota.json
 //! and asks the daemon for a fresh read when stale, every five minutes while shown, and on `r`;
 //! the request waits on its own thread, so the sidebar stays responsive.
 
@@ -129,17 +129,19 @@ pub struct View {
 }
 
 impl View {
-    /// `u` expands or collapses quota. Browsing stays live while compact quota shows.
-    /// While details are open, every key but `?` is the view's; Esc returns to the panel.
+    /// `u` cycles hidden, summary and details. Browsing stays live while the summary shows.
+    /// While details are open, every key but `?` is the view's; Esc returns to the summary.
     pub fn key(&mut self, key: KeyEvent, can_open: bool) -> bool {
         let key = crate::ui::escape_key(key);
         if can_open && key.code == KeyCode::Char('u') && key.modifiers.is_empty() {
             if self.open {
                 self.open = false;
-            } else {
-                self.pinned = true;
+                self.pinned = false;
+            } else if self.pinned {
                 self.open = true;
                 self.scroll = 0;
+            } else {
+                self.pinned = true;
             }
             return true;
         }
@@ -253,7 +255,7 @@ impl View {
         if self.feed.needs_keychain() {
             keys.push(("⏎", "allow"));
         }
-        keys.extend([("r", "refresh"), ("esc", "back"), ("u", "collapse")]);
+        keys.extend([("r", "refresh"), ("esc", "back"), ("u", "hide")]);
         if self.lines > self.height {
             keys.push(("j k", "scroll"));
         }
@@ -339,7 +341,7 @@ mod tests {
             "{all}"
         );
         assert!(!all.contains("○ grok"));
-        assert!(rows[38].contains("r refresh") && rows[38].contains("u collapse"));
+        assert!(rows[38].contains("r refresh") && rows[38].contains("u hide"));
         assert!(!rows[38].contains("allow"));
     }
 
@@ -377,34 +379,33 @@ mod tests {
     }
 
     #[test]
-    fn u_pins_quota_until_toggled_and_keeps_browsing_live() {
+    fn u_cycles_summary_details_and_hidden_and_keeps_browsing_live() {
         let mut view = View::default();
         let key = |code| KeyEvent::from(code);
         assert!(!view.key(key(KeyCode::Char('u')), false));
         assert!(!view.pinned);
-        assert!(!view.key(key(KeyCode::Char('i')), true));
         assert!(view.key(key(KeyCode::Char('u')), true));
-        assert!(view.pinned && view.open);
-        assert!(view.key(key(KeyCode::Char('u')), true));
-        assert!(view.pinned && !view.open);
+        assert!(view.pinned && !view.open, "summary first");
         for code in [
             KeyCode::Char('j'),
             KeyCode::Char('r'),
+            KeyCode::Char('i'),
             KeyCode::Esc,
             KeyCode::Enter,
         ] {
             assert!(!view.key(key(code), true));
             assert!(view.pinned && !view.open);
         }
-        assert!(!view.key(key(KeyCode::Char('i')), true));
         assert!(view.key(key(KeyCode::Char('u')), true));
-        assert!(view.pinned && view.open);
+        assert!(view.pinned && view.open, "then details");
         assert!(view.key(key(KeyCode::Esc), true));
-        assert!(view.pinned && !view.open);
-        assert!(!view.key(key(KeyCode::Char('i')), true));
+        assert!(view.pinned && !view.open, "Esc returns to the summary");
         assert!(view.key(key(KeyCode::Char('u')), true));
         assert!(view.key(key(KeyCode::Char('u')), true));
-        assert!(view.pinned && !view.open);
+        assert!(!view.pinned && !view.open, "then hidden");
+        assert!(!view.key(key(KeyCode::Char('j')), true));
+        assert!(view.key(key(KeyCode::Char('u')), true));
+        assert!(view.pinned && !view.open, "and round again");
     }
 
     #[test]

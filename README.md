@@ -40,7 +40,7 @@ Claude Code, Codex and Antigravity use native signals. Add Pi, OpenCode or Grok 
 - **A sidebar of agents.** One live list down the left of every window, grouped by session. Browse to preview an agent, then `Enter` to focus it. Open or close the sidebar everywhere with your sidebar key.
 - **Flip through your agents.** Alt + k / j (Option + k / j on macOS) focuses the previous or next agent across sessions, without a prefix. See [Direct agent navigation](#direct-agent-navigation).
 - **Search and peek before you jump.** `prefix + a` opens the agent picker with a live preview; `prefix + f` starts filtering. Search names, projects and tasks with `/`, or fuzzy-filter names, projects and descriptions with `f`.
-- **How much is left.** Press `u` in the sidebar to expand plan quota while agents stay visible above it. The CLI and your agents can read it too. See [Quota](#quota).
+- **How much is left.** Press `u` in the sidebar to show plan quota while agents stay visible above it. The CLI and your agents can read it too. See [Quota](#quota).
 - **Agents that know about each other.** The CLI and skill let agents list, read, message, answer, wait for, focus, close and spawn other agents. One agent can coordinate helpers and review their results.
 - **Names you can read.** Rename agents with `r`, name helpers when you spawn them, or enable [optional AI naming](#optional-ai-naming) through `o` → Configure.
 - **See who spawned whom.** Press `p` for the selected agent's parent and children, with their current states.
@@ -227,7 +227,7 @@ set -g @agent-plane-keys-toggle-key e
 | `b` | Review agents waiting to be [restored](#restore) after tmux restarted |
 | `o` | Open [Configuration](#configuration) |
 | `Tab` | Picker: type to the selected agent in the preview; `Tab` again returns to the menu |
-| `u` | Sidebar: expand [quota](#quota); `u` or `Esc` collapses it to a summary |
+| `u` | Sidebar: cycle [quota](#quota) through summary, details and hidden; `Esc` in details returns to the summary |
 | `?` | Show shortcuts, including your configured tmux bindings; reopen for the next page on a short terminal |
 | `q` | Close the sidebar everywhere, or close the picker |
 
@@ -298,7 +298,7 @@ Desktop notifications keep the task or blocked detail and work with the sidebar 
 
 ### Quota
 
-Press `u` to expand quota upward from the bottom while agents remain visible above it. Press `u` again or `Esc` to collapse to the summary. The summary nests each plan’s pacing windows beneath its name, including Antigravity’s separate budgets, using the same heading and rule as tasks. Configure whether sidebars start with it shown through `o` → Quota panel.
+Press `u` to cycle quota through three states: a summary at the bottom of the sidebar, details expanded upward while agents remain visible above them, and hidden. `Esc` in the details returns to the summary. The summary nests each plan’s pacing windows beneath its name, including Antigravity’s separate budgets, using the same heading and rule as tasks. Configure whether sidebars start with it shown through `o` → Quota panel.
 
 ```
 ── quota ───────────────────────────
@@ -334,7 +334,7 @@ Each provider is read one way, with the login its own CLI already keeps. Tokens 
 | Antigravity | `agy -p /quota --output-format json`, with `open` and `xdg-open` stubbed out so it can never open a browser. |
 | Grok Build | grok.com's credits for Grok Build, with the session login in `${GROK_HOME:-~/.grok}/auth.json`. API keys are never used. |
 
-**Claude on macOS asks once.** Reading the Keychain item can make macOS ask for permission, so nothing reads it until you allow it: the Claude card says `needs Keychain access · enter allows`. Press `u` from the quota summary, then `Enter` in the details; macOS may show its dialog, where **Always Allow** keeps later reads silent. Once a read succeeds, the daemon remembers your consent in a marker file, `quota-keychain-granted` in its state directory, which holds no secret. Delete it to withdraw consent. If a later read is denied, the marker is removed and the card asks again. Until then only the item's presence is checked, which never shows a dialog. The `quota` command reports the same remedy.
+**Claude on macOS asks once.** Reading the Keychain item can make macOS ask for permission, so nothing reads it until you allow it: the Claude card says `needs Keychain access · enter allows`. Press `u` until the quota details open, then `Enter`; macOS may show its dialog, where **Always Allow** keeps later reads silent. Once a read succeeds, the daemon remembers your consent in a marker file, `quota-keychain-granted` in its state directory, which holds no secret. Delete it to withdraw consent. If a later read is denied, the marker is removed and the card asks again. Until then only the item's presence is checked, which never shows a dialog. The `quota` command reports the same remedy.
 
 The snapshot lives in `${XDG_STATE_HOME:-~/.local/state}/tmux-agent-plane/quota.json`, written only by the daemon. HTTPS honours `HTTPS_PROXY` and `NO_PROXY`, follows no redirects and gives up after 15 seconds.
 
