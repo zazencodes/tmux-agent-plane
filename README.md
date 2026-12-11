@@ -127,7 +127,7 @@ instructions = ["Never use GPT-6-Astra (gpt-6-astra)."]
 
 ## More agents
 
-Tested with Pi 1.0.2, OpenCode 1.19.3 and Grok Build 1.0.70. Pi/OpenCode must inherit the daemon's `XDG_STATE_HOME`.
+Tested with Pi 1.0.2, OpenCode 1.19.3 (V1) and 2.5.1 (V2), and Grok Build 1.0.70. Pi/OpenCode must inherit the daemon's `XDG_STATE_HOME`.
 
 These integrations are independent. Install only the ones you use; absent publisher files or a Grok leader socket leave that kind untracked. The paths below assume a TPM checkout at `~/.tmux/plugins/tmux-agent-plane`.
 
@@ -138,7 +138,16 @@ These integrations are independent. Install only the ones you use; absent publis
   ln -s "$HOME/.tmux/plugins/tmux-agent-plane/extensions/pi" "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/extensions/tmux-agent-plane"
   ```
 
-- **OpenCode:** symlink the TUI publisher plugin and add `"./tmux-agent-plane.js"` to the `plugin` array in `~/.config/opencode/tui.json` (or your `$XDG_CONFIG_HOME/opencode/tui.json`), preserving existing entries. Restart OpenCode. [Example configuration](extensions/opencode/tui.example.json).
+- **OpenCode V2 (2.5.1):** symlink the V2 plugin directory and add `"./plugins/tmux-agent-plane"` to the `plugins` array in `~/.config/opencode/cli.json` (or your `$XDG_CONFIG_HOME/opencode/cli.json`), preserving existing entries. This TUI-only plugin runs locally even when connected to a shared or remote server. [Example configuration](extensions/opencode-v2/cli.example.json).
+
+  ```sh
+  mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/opencode/plugins"
+  ln -s "$HOME/.tmux/plugins/tmux-agent-plane/extensions/opencode-v2" "${XDG_CONFIG_HOME:-$HOME/.config}/opencode/plugins/tmux-agent-plane"
+  ```
+
+  When migrating from V1, remove the old file entry (such as `"./tmux-agent-plane.js"` or `"./plugins/tmux-agent-plane.js"`) from `cli.json`. A V1 plugin file is not a V2 plugin directory. Keep other plugin entries and any V1 `tui.json` configuration used by older installations. Configuration changes load live; use `/reload` if needed.
+
+- **OpenCode V1 (1.19.3):** keep the original TUI publisher plugin and add `"./tmux-agent-plane.js"` to the `plugin` array in `~/.config/opencode/tui.json` (or your `$XDG_CONFIG_HOME/opencode/tui.json`), preserving existing entries. Restart V1 after installation. [Example configuration](extensions/opencode/tui.example.json).
 
   ```sh
   mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
@@ -562,7 +571,7 @@ Read a blocked question before replying: `tmux-agent-plane read reviewer`, then 
 - **Codex** sets the terminal title: a braille spinner in front while a turn runs, `[ ! ] Action Required` while an approval or question waits. A pane is a Codex agent when exactly one top-level `codex` process runs under it, and no Claude Code process sits above it.
 - **Antigravity** publishes its active conversation through the process's open presence file. Live SQLite current-turn steps identify generation and tool execution even when summaries say idle; outstanding planner tool calls keep the turn working between tools and the next response. Summaries also track background tasks. Pending interactions take priority and distinguish permission and question waits. The reader includes SQLite so it reads active WAL data correctly.
 - **Pi** publishes PID, pane, native session, live activity, UI prompts, and completed-turn counts through the opt-in extension in `extensions/pi/`.
-- **OpenCode** publishes its active TUI session and native status, permission and question snapshots through the opt-in TUI publisher plugin in `extensions/opencode/`. Its default TUI has no external HTTP listener.
+- **OpenCode** publishes its active TUI session and native execution, permission and question/form snapshots through a version-specific opt-in publisher: `extensions/opencode/` for V1 or `extensions/opencode-v2/` for V2. Both use the same PID/pane-bound status format. V2 reads the TUI's connected server through its official client, including shared, private and remote servers.
 - **Grok Build** uses the official leader roster's `working`, `needs_input` and `idle` states. Native active-session records tie each local resident session to its live TUI process. The blinking terminal title is not used for state.
 - **The daemon** scans all enabled kinds once a second for every pane on the tmux server. It marks a turn that ends off screen as `done` until the pane is on screen, writes the index to `~/.local/state/tmux-agent-plane/agents.json` along with each window's active pane, the sidebar row order and the last agent used, sets the `@agent_plane_status` tmux option, and sends notifications. It also keeps hidden windows at the size they will be shown at, so moving between agents resizes nothing: about two seconds after your terminal changes size, each hidden window gets one resize to its final layout, and tmux's global `default-size` follows so new windows start right. Agents redraw once per size change, off screen; idle, this runs nothing. Windows on screen, zoomed windows and any `window-size` other than tmux's default `latest` are left alone, as is everything while attached clients show different sizes. It runs detached from tmux jobs, exits with the tmux server, and starting it again keeps the existing watcher. Lifecycle and daemon errors are appended to `daemon.log` alongside the index (`$XDG_STATE_HOME/tmux-agent-plane/daemon.log` when set).
 - **Workspaces** are a tmux user option on each session. The daemon gives every new session one, sets each session's own `@agent_plane_status`, and publishes each agent's, window's and task's workspace in the index, which the sidebar, picker and agent keys filter by.

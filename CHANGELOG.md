@@ -13,6 +13,8 @@ before 1.0, a breaking change bumps the minor version.
 
 ### Added
 
+- Track OpenCode 2.5.1 with a separate V2 TUI publisher, including permissions, question forms and fast-turn completion counters. The existing OpenCode V1 publisher and installation remain supported.
+
 - The Agent Plane skill can review every project with `turnover` and start one orchestrator per approved project. Its separate `clean` workflow lets you choose which unused tmux sessions to close.
 
 - Search sessions in the `v` move menu by typing, or type a new name and select its create row. Both the sidebar and picker show a compact, scrolling list; arrows or Ctrl-J/Ctrl-K choose a destination. New sessions use the agent's workspace and folder.
@@ -22,6 +24,8 @@ before 1.0, a breaking change bumps the minor version.
 - Choose default models for Grok Build, Pi and OpenCode from their installed CLI catalogs in Configure.
 
 ### Changed
+
+- The OpenCode V2 integration now uses the official plugin definition helper without adding installation steps or changing tracking behavior.
 
 - The skill's `turnover` review is a short text block of projects ready for a new lead and those already covered, plus the finished agents, idle sessions and old background tasks it proposes to clean up, with the full reconciliation in the digest. After approval the caller hands project work and any cleanup you authorized to Agent Plane workers, and independent cleanup starts as soon as the new leads are working.
 

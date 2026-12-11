@@ -1,0 +1,4 @@
+{
+  "$schema": "https://opencode.ai/cli.json",
+  "plugins": ["./plugins/tmux-agent-plane"]
+}
