@@ -151,11 +151,7 @@ fn record(
             workspace: first.workspace.clone(),
             index: first.window_index,
             name: window.name.clone(),
-            layout: if sidebars.is_empty() {
-                window.layout.clone()
-            } else {
-                layout::without(&window.layout, &sidebars)?
-            },
+            layout: layout::without(&window.layout, &sidebars)?,
             panes: members
                 .iter()
                 .filter(|p| !p.sidebar)
@@ -1054,6 +1050,38 @@ mod tests {
             status,
             ports: Vec::new(),
         }
+    }
+
+    #[test]
+    fn the_roster_rejects_unsupported_layouts_even_without_a_sidebar() {
+        let (agents, panes) = snapshot();
+        let panes: Vec<_> = panes.into_iter().filter(|p| !p.sidebar).collect();
+        let mut geometry = geometry();
+        geometry.windows[0].layout =
+            r#"{"V":3,"L":{"t":"p","w":120,"h":40,"x":0,"y":0,"i":1,"I":"%0"}}"#.into();
+        assert!(record(&server(7), &agents, &panes, &geometry.windows, &[]).is_err());
+    }
+
+    #[test]
+    fn a_json_roster_keeps_pane_indexes_through_the_restore_plan() {
+        let (agents, panes) = snapshot();
+        let mut geometry = geometry();
+        geometry.windows[0].layout = r#"{"V":2,"L":{"t":"h","w":120,"h":40,"x":0,"y":0,"c":[{"t":"p","w":38,"h":40,"x":0,"y":0,"a":true,"i":0,"I":"%3"},{"t":"p","w":40,"h":40,"x":39,"y":0,"i":1,"I":"%0"},{"t":"v","w":40,"h":40,"x":80,"y":0,"c":[{"t":"p","w":40,"h":20,"x":80,"y":0,"i":3,"I":"%2"},{"t":"p","w":40,"h":19,"x":80,"y":21,"l":0,"i":2,"I":"%1"}]}]}}"#.into();
+        let roster = record(&server(7), &agents, &panes, &geometry.windows, &[]).unwrap();
+        let roster: Roster =
+            serde_json::from_str(&serde_json::to_string(&roster).unwrap()).unwrap();
+        let plan = plan(&roster, &[], |_| true);
+        let window = &plan.windows[0];
+        assert_eq!(window.layout, roster.windows[0].layout);
+        assert_eq!(layout::panes(&window.layout).unwrap(), 3);
+        assert_eq!(window.panes.len(), 3);
+        assert!(window.panes[0].agent.is_some());
+        assert!(window.panes[1..].iter().all(|p| p.agent.is_none()));
+        let expected = r#"{"V":2,"L":{"t":"h","w":120,"h":40,"x":0,"y":0,"c":[{"t":"p","w":79,"h":40,"x":0,"y":0,"i":1,"I":"%0"},{"t":"v","w":40,"h":40,"x":80,"y":0,"c":[{"t":"p","w":40,"h":20,"x":80,"y":0,"i":3,"I":"%2"},{"t":"p","w":40,"h":19,"x":80,"y":21,"l":0,"i":2,"I":"%1"}]}]}}"#;
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&window.layout).unwrap(),
+            serde_json::from_str::<serde_json::Value>(expected).unwrap()
+        );
     }
 
     #[test]

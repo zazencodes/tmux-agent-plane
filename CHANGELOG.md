@@ -7,6 +7,8 @@ before 1.0, a breaking change bumps the minor version.
 
 ### Fixed
 
+- Record and restore tmux 3.8 JSON layouts with sidebars open, preserving pane order, geometry and native pane metadata. Legacy saved layouts remain supported; malformed or unsupported layouts report an error.
+
 - Moving the last agent out of an attached session now carries its window, sidebar and attached terminals into the destination. Both move menus support existing and newly created destinations without closing your terminal.
 
 - Hiding tasks with `t` now saves the setting across every sidebar. Switching windows, starting tasks and reopening sidebars keep tasks hidden until you show them again.
