@@ -209,18 +209,23 @@ try:
         control.sendall(b"ping")
         control.shutdown(socket.SHUT_WR)
         assert control.recv(32) == b"ok"
+    # A bad request is logged and refused; the watcher keeps running.
+    running = pid()
     with socket.socket(socket.AF_UNIX) as control:
         control.connect(str(SOCKET))
         control.sendall(b"invalid")
         control.shutdown(socket.SHUT_WR)
         assert control.recv(32) == b""
-    wait_for(lambda: not SOCKET.exists(), "control failure shutdown")
-    assert "unknown daemon control request" in LOG.read_text()
-    clean("control failure logged and stopped")
-    plugin()
+    wait_for(lambda: "unknown daemon control request" in LOG.read_text(), "bad request logged")
+    assert pid() == running and SOCKET.exists()
+    # A client that never finishes its request times out alone.
+    with socket.socket(socket.AF_UNIX) as control:
+        control.connect(str(SOCKET))
+        wait_for(lambda: "reading request" in LOG.read_text(), "stalled request timeout")
+    assert pid() == running and SOCKET.exists()
     job("stop")
-    clean("recovery after fatal failure")
-    assert LOG.read_text().count("[fatal]") == 3, LOG.read_text()
+    clean("control failure logged without stopping")
+    assert LOG.read_text().count("[fatal]") == 2, LOG.read_text()
     (BIN / "tmux-agent-plane").unlink()
     tmux("run-shell", "-t", "harness:0.0",
          "PATH=" + shlex.quote(str(BIN) + ":/usr/bin:/bin") + " " +

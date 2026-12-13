@@ -332,51 +332,14 @@ fn quota_reply(mut socket: UnixStream, allow_keychain: bool) {
 fn control_loop(listener: UnixListener, done: &AtomicBool) -> Result<()> {
     while !done.load(Ordering::Relaxed) {
         match listener.accept() {
-            Ok((mut socket, _)) => {
-                // macOS hands accepted sockets the listener's O_NONBLOCK: an unwritten request
-                // would read as EAGAIN and stop the daemon. Reads wait, bounded by the timeout.
-                socket.set_nonblocking(false)?;
-                socket.set_read_timeout(Some(Duration::from_secs(1)))?;
-                socket.set_write_timeout(Some(Duration::from_secs(1)))?;
-                let mut command = String::new();
-                (&mut socket)
-                    .take(REQUEST_LIMIT)
-                    .read_to_string(&mut command)?;
-                let result = if let Some(id) = command.strip_prefix("forget ") {
-                    Some(
-                        id.parse()
-                            .context("invalid history id")
-                            .and_then(|id| crate::history::RECORDER.lock().unwrap().forget(id)),
-                    )
-                } else {
-                    command
-                        .strip_prefix("cleanup ")
-                        .map(crate::cleanup::request)
-                };
-                if let Some(result) = result {
-                    let response = match result {
-                        Ok(()) => "ok".into(),
-                        Err(error) => format!("{error:#}"),
-                    };
-                    socket.write_all(response.as_bytes())?;
-                    continue;
+            Ok((socket, _)) => {
+                // A malformed or stalled request fails only that client; the watcher keeps going.
+                if let Err(error) = answer(socket) {
+                    diagnostics::record(
+                        "lifecycle",
+                        &format!("ERROR: control request failed: {error:#}"),
+                    )?;
                 }
-                match command.as_str() {
-                    "ping" => {}
-                    "tick" => daemon::wake(),
-                    // A quota fetch takes seconds: it answers from its own thread.
-                    "quota-refresh" | "quota-allow-keychain" => {
-                        let allow = command == "quota-allow-keychain";
-                        std::thread::spawn(move || quota_reply(socket, allow));
-                        continue;
-                    }
-                    "stop" => {
-                        diagnostics::record("lifecycle", "graceful stop requested")?;
-                        daemon::request_shutdown();
-                    }
-                    _ => bail!("unknown daemon control request: {command:?}"),
-                }
-                socket.write_all(b"ok")?;
             }
             Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
                 std::thread::sleep(POLL);
@@ -385,4 +348,51 @@ fn control_loop(listener: UnixListener, done: &AtomicBool) -> Result<()> {
         }
     }
     Ok(())
+}
+
+fn answer(mut socket: UnixStream) -> Result<()> {
+    // macOS hands accepted sockets the listener's O_NONBLOCK: an unwritten request would read
+    // as EAGAIN. Reads wait, bounded by the timeout.
+    socket.set_nonblocking(false)?;
+    socket.set_read_timeout(Some(Duration::from_secs(1)))?;
+    socket.set_write_timeout(Some(Duration::from_secs(1)))?;
+    let mut command = String::new();
+    (&mut socket)
+        .take(REQUEST_LIMIT)
+        .read_to_string(&mut command)
+        .context("reading request")?;
+    let result = if let Some(id) = command.strip_prefix("forget ") {
+        Some(
+            id.parse()
+                .context("invalid history id")
+                .and_then(|id| crate::history::RECORDER.lock().unwrap().forget(id)),
+        )
+    } else {
+        command
+            .strip_prefix("cleanup ")
+            .map(crate::cleanup::request)
+    };
+    if let Some(result) = result {
+        let response = match result {
+            Ok(()) => "ok".into(),
+            Err(error) => format!("{error:#}"),
+        };
+        return Ok(socket.write_all(response.as_bytes())?);
+    }
+    match command.as_str() {
+        "ping" => {}
+        "tick" => daemon::wake(),
+        // A quota fetch takes seconds: it answers from its own thread.
+        "quota-refresh" | "quota-allow-keychain" => {
+            let allow = command == "quota-allow-keychain";
+            std::thread::spawn(move || quota_reply(socket, allow));
+            return Ok(());
+        }
+        "stop" => {
+            diagnostics::record("lifecycle", "graceful stop requested")?;
+            daemon::request_shutdown();
+        }
+        _ => bail!("unknown daemon control request: {command:?}"),
+    }
+    Ok(socket.write_all(b"ok")?)
 }
