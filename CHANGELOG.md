@@ -7,6 +7,8 @@ before 1.0, a breaking change bumps the minor version.
 
 ### Fixed
 
+- The watcher no longer stops with "ps executable column truncated" when a running program's path contains tabs or other control characters.
+
 - Tracking tasks' ports and Antigravity agents no longer waits on sleeping external drives, so a drive spinning up no longer stalls the watcher.
 
 - The watcher no longer stops with "Resource temporarily unavailable" when a command reaches it while the system is briefly stalled.

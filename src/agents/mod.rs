@@ -92,8 +92,10 @@ impl ProcessTable {
     #[cfg(target_os = "macos")]
     fn load_bsd_ps() -> Result<Self> {
         // BSD ps pads comm to this header's width, preserving paths containing spaces.
-        // procps does not: Linux reads /proc and never uses this layout.
-        let exe_header = "E".repeat(1024);
+        // procps does not: Linux reads /proc and never uses this layout. An exec path is at
+        // most 1023 bytes, and ps escapes each control byte in it as up to 4 characters
+        // (a tab prints as \011), so 4096 columns always hold it.
+        let exe_header = "E".repeat(4096);
         let format = format!("pid=PID,ppid=PPID,stat=STAT,comm={exe_header},args=ARGV");
         let out = Command::new("ps")
             .args(["-A", "-ww", "-o", &format])
@@ -383,6 +385,27 @@ mod tests {
         std::fs::create_dir(fixture.0.join("101/cmdline")).unwrap();
         let error = ProcessTable::load_proc(&fixture.0).err().unwrap();
         assert!(format!("{error:#}").contains("reading proc process 101: reading proc cmdline"));
+    }
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn live_process_snapshot_reads_executable_path_that_ps_escapes_past_1024_columns() {
+        let fixture = ProcFixture::new();
+        // ps prints each tab as \011: 300 tabs take 1200 columns.
+        let directory = fixture.0.join("\t".repeat(200)).join("\t".repeat(100));
+        std::fs::create_dir_all(&directory).unwrap();
+        // ps prints the path a program was started by, so a link names it.
+        let executable = directory.join("escaped");
+        std::os::unix::fs::symlink("/bin/sleep", &executable).unwrap();
+        let mut child = std::process::Command::new(&executable)
+            .arg("30")
+            .spawn()
+            .unwrap();
+        let table = ProcessTable::load();
+        let _ = child.kill();
+        let _ = child.wait();
+        let table = table.unwrap();
+        let process = &table.processes[&(child.id() as i32)];
+        assert_eq!(process.executable.rsplit('/').next(), Some("escaped"));
     }
     #[test]
     fn live_process_snapshot_has_named_child_with_spaced_executable_path() {
