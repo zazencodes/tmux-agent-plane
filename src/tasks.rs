@@ -761,6 +761,8 @@ fn listening_ports(tasks: &[&Live], processes: &ProcessTable) -> Result<HashMap<
         .join(",");
     let output = Command::new("lsof")
         .args([
+            // -b: never stat mounted volumes, which waits on sleeping external drives.
+            "-b",
             "-nP",
             "-w",
             "-a",

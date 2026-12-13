@@ -85,9 +85,10 @@ pub fn scan(context: &ScanContext<'_>) -> Result<Vec<Observation>> {
         .map(|(_, process)| process.pid.to_string())
         .collect::<Vec<_>>()
         .join(",");
+    // -b never stats mounted volumes, which waits on sleeping external drives; -w drops the
+    // warnings that brings. parse_presence keeps only descriptors in the presence directory.
     let output = Command::new("lsof")
-        .args(["-nP", "-Fpfan", "-a", "-p", &pids, "+d"])
-        .arg(&presence)
+        .args(["-b", "-w", "-nP", "-Fpfan", "-a", "-p", &pids])
         .output()
         .context("running lsof for Antigravity presence (lsof is required)")?;
     // lsof exits 1 when a requested process has no matching descriptor (including exits

@@ -7,6 +7,8 @@ before 1.0, a breaking change bumps the minor version.
 
 ### Fixed
 
+- Tracking tasks' ports and Antigravity agents no longer waits on sleeping external drives, so a drive spinning up no longer stalls the watcher.
+
 - The watcher no longer stops with "Resource temporarily unavailable" when a command reaches it while the system is briefly stalled.
 
 - Moving the last agent out of an attached session now carries its window, sidebar and attached terminals into the destination. Both move menus support existing and newly created destinations without closing your terminal.
