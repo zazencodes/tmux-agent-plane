@@ -202,6 +202,13 @@ try:
     clean("unmanaged index owner rejected safely")
     plugin()
     assert pid() not in (first, second)
+    # A client that writes after connecting (a stalled system) is answered, not fatal.
+    with socket.socket(socket.AF_UNIX) as control:
+        control.connect(str(SOCKET))
+        time.sleep(0.3)
+        control.sendall(b"ping")
+        control.shutdown(socket.SHUT_WR)
+        assert control.recv(32) == b"ok"
     with socket.socket(socket.AF_UNIX) as control:
         control.connect(str(SOCKET))
         control.sendall(b"invalid")

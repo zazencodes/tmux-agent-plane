@@ -333,6 +333,9 @@ fn control_loop(listener: UnixListener, done: &AtomicBool) -> Result<()> {
     while !done.load(Ordering::Relaxed) {
         match listener.accept() {
             Ok((mut socket, _)) => {
+                // macOS hands accepted sockets the listener's O_NONBLOCK: an unwritten request
+                // would read as EAGAIN and stop the daemon. Reads wait, bounded by the timeout.
+                socket.set_nonblocking(false)?;
                 socket.set_read_timeout(Some(Duration::from_secs(1)))?;
                 socket.set_write_timeout(Some(Duration::from_secs(1)))?;
                 let mut command = String::new();
