@@ -485,7 +485,7 @@ pub(crate) struct Sidebar {
     pub(crate) left: bool,
     recent_event: Option<RecentEvent>,
     pub(crate) list: ListState,
-    /// Rows the list showed when last drawn; PageUp and PageDown move half of them.
+    /// Rows the list showed when last drawn; Ctrl-D and Ctrl-U move half of them.
     pub(crate) page_rows: usize,
     pub(crate) error: Option<String>,
     /// Enter asked for a daemon restart, which runs once the screen says so.
@@ -917,18 +917,21 @@ impl Sidebar {
         }
     }
 
-    /// Move half of the rows the list last showed, stopping at either end.
+    /// Move half of the rows the list last showed, stopping at either end, and centre the
+    /// selection as Vim's `<C-d>zz` does.
     fn step_page(&mut self, down: bool) {
         let Some(last) = self.row_count().checked_sub(1) else {
             return;
         };
         let half = (self.page_rows / 2).max(1);
         let from = self.list.selected().unwrap_or(0);
-        self.select(Some(if down {
+        let to = if down {
             (from + half).min(last)
         } else {
             from.saturating_sub(half)
-        }));
+        };
+        self.select(Some(to));
+        *self.list.offset_mut() = to.saturating_sub(self.page_rows / 2);
     }
 
     fn start_jump(&mut self) {
@@ -1302,6 +1305,7 @@ impl Sidebar {
     pub(crate) fn key(&mut self, key: KeyEvent) -> bool {
         let key = crate::ui::escape_key(key);
         let first_g = std::mem::take(&mut self.navigation.first_g);
+        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
         if self.help_key(key) {
             return false;
         }
@@ -1328,8 +1332,8 @@ impl Sidebar {
             }
             KeyCode::Char('j') | KeyCode::Down => self.step(1),
             KeyCode::Char('k') | KeyCode::Up => self.step(-1),
-            KeyCode::PageDown => self.step_page(true),
-            KeyCode::PageUp => self.step_page(false),
+            KeyCode::Char('d') if ctrl => self.step_page(true),
+            KeyCode::Char('u') if ctrl => self.step_page(false),
             KeyCode::Home => self.select((!self.agents.is_empty()).then_some(0)),
             KeyCode::Char('G') => self.select(self.agents.len().checked_sub(1)),
             KeyCode::Char('n') => self.next_match(1),
@@ -2874,7 +2878,7 @@ mod tests {
     }
 
     #[test]
-    fn page_keys_move_half_the_rows_shown_and_stop_at_the_edges() {
+    fn ctrl_d_and_u_move_half_the_rows_shown_and_stop_at_the_edges() {
         let mut sidebar = showing(
             (1..=9)
                 .map(|i| agent(&format!("%{i}"), State::Idle))
@@ -2882,19 +2886,27 @@ mod tests {
         );
         sidebar.page_rows = 6;
         sidebar.select(Some(0));
-        for (code, pane) in [
-            (KeyCode::PageDown, "%4"),
-            (KeyCode::PageDown, "%7"),
-            (KeyCode::PageDown, "%9"),
-            (KeyCode::PageUp, "%6"),
-            (KeyCode::PageUp, "%3"),
-            (KeyCode::PageUp, "%1"),
+        for (c, pane) in [
+            ('d', "%4"),
+            ('d', "%7"),
+            ('d', "%9"),
+            ('u', "%6"),
+            ('u', "%3"),
+            ('u', "%1"),
         ] {
-            press(&mut sidebar, code);
+            sidebar.key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::CONTROL));
             assert_eq!(sidebar.selected().unwrap().pane, pane);
         }
+        // The selection lands mid-viewport, as with `zz`.
+        for _ in 0..2 {
+            sidebar.key(KeyEvent::new(KeyCode::Char('d'), KeyModifiers::CONTROL));
+        }
+        assert_eq!(sidebar.selected().unwrap().pane, "%7");
+        assert_eq!(sidebar.list.offset(), 3);
+        // Only plain `d` cycles the state filter.
+        assert_eq!(sidebar.navigation.filter, None);
         let mut empty = showing(vec![]);
-        press(&mut empty, KeyCode::PageDown);
+        empty.key(KeyEvent::new(KeyCode::Char('d'), KeyModifiers::CONTROL));
         assert!(empty.selected().is_none());
     }
 

@@ -20,7 +20,7 @@ const SECTIONS: &[(&str, &[(&str, &str)])] = &[
         &[
             ("j k ↑ ↓", "Select and preview"),
             ("gg home G", "First / last agent"),
-            ("pgup pgdn", "Half a page up / down"),
+            ("C-u C-d", "Half a page up / down"),
             ("{ }", "Project tops and bottoms"),
             ("enter l →", "Go to the selected row"),
             ("w", "Workspaces: switch, new"),
@@ -280,8 +280,6 @@ pub(crate) mod tests {
                 match name.as_str() {
                     "Up" => "↑".into(),
                     "Down" => "↓".into(),
-                    "PageUp" => "pgup".into(),
-                    "PageDown" => "pgdn".into(),
                     other => other.to_lowercase(),
                 }
             };
