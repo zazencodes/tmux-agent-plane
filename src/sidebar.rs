@@ -892,18 +892,23 @@ impl Sidebar {
             .any(|agent| agent.session == self.agents[row].session)
     }
 
-    /// Skip to the first agent of the adjacent visible project, stopping at either end.
+    fn project_end(&self, row: usize) -> bool {
+        !self.agents[row + 1..]
+            .iter()
+            .any(|agent| agent.session == self.agents[row].session)
+    }
+
+    /// Skip to the next or previous first or last agent of a visible project, stopping at either
+    /// end.
     fn step_project(&mut self, forward: bool) {
         let Some(from) = self.list.selected() else {
             return;
         };
-        let current = self.agents.get(from).map(|agent| &agent.session);
-        let mut starts = (0..self.agents.len())
-            .filter(|row| self.project_start(*row) && Some(&self.agents[*row].session) != current);
+        let edge = |row: &usize| self.project_start(*row) || self.project_end(*row);
         let target = if forward {
-            starts.find(|row| *row > from)
+            (from + 1..self.agents.len()).find(edge)
         } else {
-            starts.rev().find(|row| *row < from)
+            (0..from.min(self.agents.len())).rev().find(edge)
         };
         if let Some(row) = target {
             self.select(Some(row));
@@ -2804,13 +2809,23 @@ mod tests {
     }
 
     #[test]
-    fn braces_skip_to_adjacent_project_tops_and_stop_at_the_edges() {
-        let mut sidebar = projects();
+    fn braces_stop_at_each_project_top_and_bottom_and_at_the_edges() {
+        let mut agents: Vec<_> = (1..=7)
+            .map(|i| agent(&format!("%{i}"), State::Idle))
+            .collect();
+        for (agent, project) in agents.iter_mut().zip(["a", "a", "a", "b", "c", "c", "c"]) {
+            agent.session = project.into();
+        }
+        let mut sidebar = showing(agents);
         sidebar.select(Some(1));
         for (key, pane) in [
             ('}', "%3"),
+            ('}', "%4"),
             ('}', "%5"),
-            ('}', "%5"),
+            ('}', "%7"),
+            ('}', "%7"),
+            ('{', "%5"),
+            ('{', "%4"),
             ('{', "%3"),
             ('{', "%1"),
             ('{', "%1"),
@@ -2818,18 +2833,20 @@ mod tests {
             press(&mut sidebar, KeyCode::Char(key));
             assert_eq!(sidebar.selected().unwrap().pane, pane);
         }
-        sidebar.select(Some(3));
+        sidebar.select(Some(5));
         press(&mut sidebar, KeyCode::Char('{'));
-        assert_eq!(sidebar.selected().unwrap().pane, "%1");
-        // The project top is the first agent that survives the current filters.
-        sidebar.all_agents[1].state = State::Blocked;
-        sidebar.all_agents[3].state = State::Blocked;
+        assert_eq!(sidebar.selected().unwrap().pane, "%5");
+        // Tops and bottoms are the agents that survive the current filters.
+        for row in [1, 2, 5] {
+            sidebar.all_agents[row].state = State::Blocked;
+        }
         sidebar.navigation.filter = Some(State::Blocked);
         sidebar.rebuild();
-        press(&mut sidebar, KeyCode::Char('}'));
-        assert_eq!(sidebar.selected().unwrap().pane, "%4");
-        press(&mut sidebar, KeyCode::Char('{'));
-        assert_eq!(sidebar.selected().unwrap().pane, "%2");
+        sidebar.select(Some(0));
+        for (key, pane) in [('}', "%3"), ('}', "%6"), ('{', "%3"), ('{', "%2")] {
+            press(&mut sidebar, KeyCode::Char(key));
+            assert_eq!(sidebar.selected().unwrap().pane, pane);
+        }
         let mut empty = showing(vec![]);
         for c in ['{', '}'] {
             press(&mut empty, KeyCode::Char(c));

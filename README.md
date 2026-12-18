@@ -205,7 +205,7 @@ set -g @agent-plane-keys-toggle-key e
 | `j` / `k`, `↓` / `↑`, `Ctrl-J` / `Ctrl-K` | Select and preview; Ctrl-J/K and arrows also work while editing a filter |
 | `gg` / `Home` | First agent |
 | `G` | Last agent |
-| `{` / `}` | First agent in the previous / next project |
+| `{` / `}` | Previous / next first or last agent of a project, so each project's top and bottom |
 | `w` | [Workspaces](#workspaces): `Enter` switches to one, `c` starts one, `r` renames one, `m` moves the selected agent's project into one |
 | `/` | Search names, projects and tasks without hiding rows; `Enter` keeps the search |
 | `n` / `N` | Next / previous match in a kept search |

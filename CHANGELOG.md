@@ -31,6 +31,8 @@ before 1.0, a breaking change bumps the minor version.
 
 ### Changed
 
+- `{` and `}` now stop at both the first and the last agent of each project, not only at the first.
+
 - The skill's `turnover` review is a short text block of projects ready for a new lead and those already covered, plus the finished agents, idle sessions and old background tasks it proposes to clean up, with the full reconciliation in the digest. After approval the caller hands project work and any cleanup you authorized to Agent Plane workers, and independent cleanup starts as soon as the new leads are working.
 
 - Configure lists Claude Code, Codex, Antigravity, Grok Build, Pi and OpenCode in that order.

@@ -20,7 +20,7 @@ const SECTIONS: &[(&str, &[(&str, &str)])] = &[
         &[
             ("j k ↑ ↓", "Select and preview"),
             ("gg home G", "First / last agent"),
-            ("{ }", "Previous / next project"),
+            ("{ }", "Project tops and bottoms"),
             ("enter l →", "Go to the selected row"),
             ("w", "Workspaces: switch, new"),
         ],
