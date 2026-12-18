@@ -21,7 +21,7 @@ before 1.0, a breaking change bumps the minor version.
 
 ### Added
 
-- `Ctrl-U` and `Ctrl-D` move half a page up and down the sidebar and picker lists, as in Vim.
+- `Ctrl-U`/`Ctrl-D` and `PageUp`/`PageDown` move half a page up and down the sidebar and picker lists, as in Vim.
 
 - The Agent Plane skill can review every project with `turnover` and start one orchestrator per approved project. Its separate `clean` workflow lets you choose which unused tmux sessions to close.
 

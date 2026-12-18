@@ -485,7 +485,7 @@ pub(crate) struct Sidebar {
     pub(crate) left: bool,
     recent_event: Option<RecentEvent>,
     pub(crate) list: ListState,
-    /// Rows the list showed when last drawn; Ctrl-D and Ctrl-U move half of them.
+    /// Rows the list showed when last drawn; Ctrl-D/U and PageDown/PageUp move half of them.
     pub(crate) page_rows: usize,
     pub(crate) error: Option<String>,
     /// Enter asked for a daemon restart, which runs once the screen says so.
@@ -1334,6 +1334,8 @@ impl Sidebar {
             KeyCode::Char('k') | KeyCode::Up => self.step(-1),
             KeyCode::Char('d') if ctrl => self.step_page(true),
             KeyCode::Char('u') if ctrl => self.step_page(false),
+            KeyCode::PageDown => self.step_page(true),
+            KeyCode::PageUp => self.step_page(false),
             KeyCode::Home => self.select((!self.agents.is_empty()).then_some(0)),
             KeyCode::Char('G') => self.select(self.agents.len().checked_sub(1)),
             KeyCode::Char('n') => self.next_match(1),
@@ -2903,6 +2905,10 @@ mod tests {
         }
         assert_eq!(sidebar.selected().unwrap().pane, "%7");
         assert_eq!(sidebar.list.offset(), 3);
+        press(&mut sidebar, KeyCode::PageUp);
+        assert_eq!(sidebar.selected().unwrap().pane, "%4");
+        press(&mut sidebar, KeyCode::PageDown);
+        assert_eq!(sidebar.selected().unwrap().pane, "%7");
         // Only plain `d` cycles the state filter.
         assert_eq!(sidebar.navigation.filter, None);
         let mut empty = showing(vec![]);
