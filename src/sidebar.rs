@@ -17,7 +17,7 @@ use crate::ui::family;
 use crate::ui::{
     LAVENDER, OVERLAY1, SUBTEXT, SURFACE0, SURFACE2, TEXT, age, colour, daemon_down, fill,
     fill_viewport, group_colour, hints, icon, list_title, marked, message, name_style, no_agents,
-    panel, rank, search_matches, state_style, task, truncate,
+    panel, rank, rows_shown, search_matches, state_style, task, truncate,
 };
 use anyhow::{Context, Result, bail};
 use nucleo_matcher::Matcher;
@@ -485,6 +485,8 @@ pub(crate) struct Sidebar {
     pub(crate) left: bool,
     recent_event: Option<RecentEvent>,
     pub(crate) list: ListState,
+    /// Rows the list showed when last drawn; PageUp and PageDown move half of them.
+    pub(crate) page_rows: usize,
     pub(crate) error: Option<String>,
     /// Enter asked for a daemon restart, which runs once the screen says so.
     pub(crate) restarting: bool,
@@ -915,6 +917,20 @@ impl Sidebar {
         }
     }
 
+    /// Move half of the rows the list last showed, stopping at either end.
+    fn step_page(&mut self, down: bool) {
+        let Some(last) = self.row_count().checked_sub(1) else {
+            return;
+        };
+        let half = (self.page_rows / 2).max(1);
+        let from = self.list.selected().unwrap_or(0);
+        self.select(Some(if down {
+            (from + half).min(last)
+        } else {
+            from.saturating_sub(half)
+        }));
+    }
+
     fn start_jump(&mut self) {
         self.navigation.jump = Some(SearchEdit {
             query: std::mem::take(&mut self.navigation.pattern),
@@ -1312,6 +1328,8 @@ impl Sidebar {
             }
             KeyCode::Char('j') | KeyCode::Down => self.step(1),
             KeyCode::Char('k') | KeyCode::Up => self.step(-1),
+            KeyCode::PageDown => self.step_page(true),
+            KeyCode::PageUp => self.step_page(false),
             KeyCode::Home => self.select((!self.agents.is_empty()).then_some(0)),
             KeyCode::Char('G') => self.select(self.agents.len().checked_sub(1)),
             KeyCode::Char('n') => self.next_match(1),
@@ -2008,6 +2026,7 @@ fn draw(f: &mut Frame, sidebar: &mut Sidebar) {
             agent_state.select(None);
         }
         fill_viewport(&mut agent_state, &items, agents_area.height);
+        sidebar.page_rows = rows_shown(&agent_state, &items, agents_area.height);
         f.render_stateful_widget(
             List::new(items.iter().cloned()),
             agents_area,
@@ -2852,6 +2871,31 @@ mod tests {
             press(&mut empty, KeyCode::Char(c));
             assert!(empty.selected().is_none());
         }
+    }
+
+    #[test]
+    fn page_keys_move_half_the_rows_shown_and_stop_at_the_edges() {
+        let mut sidebar = showing(
+            (1..=9)
+                .map(|i| agent(&format!("%{i}"), State::Idle))
+                .collect(),
+        );
+        sidebar.page_rows = 6;
+        sidebar.select(Some(0));
+        for (code, pane) in [
+            (KeyCode::PageDown, "%4"),
+            (KeyCode::PageDown, "%7"),
+            (KeyCode::PageDown, "%9"),
+            (KeyCode::PageUp, "%6"),
+            (KeyCode::PageUp, "%3"),
+            (KeyCode::PageUp, "%1"),
+        ] {
+            press(&mut sidebar, code);
+            assert_eq!(sidebar.selected().unwrap().pane, pane);
+        }
+        let mut empty = showing(vec![]);
+        press(&mut empty, KeyCode::PageDown);
+        assert!(empty.selected().is_none());
     }
 
     #[test]

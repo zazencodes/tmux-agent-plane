@@ -749,6 +749,7 @@ fn draw_panel(f: &mut Frame, area: Rect, app: &mut App) {
     };
     let block = panel(title);
     fill_viewport(&mut sidebar.list, &items, block.inner(list_area).height);
+    sidebar.page_rows = rows_shown(&sidebar.list, &items, block.inner(list_area).height);
     let list = List::new(items).block(block);
     f.render_stateful_widget(list, list_area, &mut sidebar.list);
 
@@ -982,6 +983,20 @@ pub(crate) fn fill_viewport(list: &mut ListState, items: &[ListItem], height: u1
         floor -= 1;
     }
     *list.offset_mut() = list.offset().min(floor);
+}
+
+/// How many items fit whole in `height` rows from the list's offset.
+pub(crate) fn rows_shown(list: &ListState, items: &[ListItem], height: u16) -> usize {
+    let mut room = height as usize;
+    items
+        .iter()
+        .skip(list.offset())
+        .take_while(|item| {
+            let fits = item.height() <= room;
+            room = room.saturating_sub(item.height());
+            fits
+        })
+        .count()
 }
 
 pub(crate) fn truncate(s: &str, width: usize) -> String {
