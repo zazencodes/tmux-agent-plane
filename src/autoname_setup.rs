@@ -43,6 +43,17 @@ const KINDS: [(Kind, &str); 6] = [
     (Kind::Pi, "Pi"),
     (Kind::Opencode, "OpenCode"),
 ];
+/// Menu rows: one preset per kind, then these.
+const CUSTOM: usize = KINDS.len();
+const NAMING: usize = CUSTOM + 1;
+const TASKS: usize = CUSTOM + 2;
+const QUOTA: usize = CUSTOM + 3;
+const GRAPH: usize = CUSTOM + 4;
+/// One model row per kind.
+const MODELS: usize = CUSTOM + 5;
+const DONE: usize = MODELS + KINDS.len();
+/// The custom command's choice key follows the numbered presets.
+const CUSTOM_KEY: char = (b'1' + CUSTOM as u8) as char;
 /// Keep configuration readable in the bottom-left of wider screens.
 const CARD_WIDTH: u16 = 60;
 
@@ -161,7 +172,7 @@ impl Setup {
         if self.command.is_none() && self.custom.is_none() && key.modifiers.is_empty() {
             match key.code {
                 KeyCode::Down | KeyCode::Char('j') => {
-                    self.selected = (self.selected + 1).min(17);
+                    self.selected = (self.selected + 1).min(DONE);
                     return true;
                 }
                 KeyCode::Up | KeyCode::Char('k') => {
@@ -169,15 +180,15 @@ impl Setup {
                     return true;
                 }
                 KeyCode::Left | KeyCode::Right | KeyCode::Char('h' | 'l')
-                    if (11..=16).contains(&self.selected) =>
+                    if (MODELS..DONE).contains(&self.selected) =>
                 {
                     self.effort_column = matches!(key.code, KeyCode::Right | KeyCode::Char('l'));
                     return true;
                 }
                 KeyCode::Enter | KeyCode::Char(' ') => {
                     let code = match self.selected {
-                        0..=6 => KeyCode::Char(char::from(b'1' + self.selected as u8)),
-                        7 => {
+                        0..=CUSTOM => KeyCode::Char(char::from(b'1' + self.selected as u8)),
+                        NAMING => {
                             if !self.config.auto_name.enabled
                                 && self.config.auto_name.preset.is_none()
                                 && self.config.auto_name.command.is_empty()
@@ -199,11 +210,11 @@ impl Setup {
                             }
                             return true;
                         }
-                        8 => KeyCode::Char('t'),
-                        9 => KeyCode::Char('u'),
-                        10 => KeyCode::Char('p'),
-                        11..=16 => {
-                            let (kind, _) = KINDS[self.selected - 11];
+                        TASKS => KeyCode::Char('t'),
+                        QUOTA => KeyCode::Char('u'),
+                        GRAPH => KeyCode::Char('p'),
+                        MODELS..DONE => {
+                            let (kind, _) = KINDS[self.selected - MODELS];
                             let effort = self.effort_column;
                             let current = self
                                 .config
@@ -304,14 +315,14 @@ impl Setup {
                         ));
                         self.config = config;
                         self.command = None;
-                        self.selected = 7;
+                        self.selected = NAMING;
                     }
                     Err(error) => self.error = Some(format!("{error:#}")),
                 }
             }
         } else if key.modifiers.is_empty() {
             match key.code {
-                KeyCode::Char(choice @ '1'..='6') => {
+                KeyCode::Char(choice @ '1'..='9') if choice < CUSTOM_KEY => {
                     let (kind, _) = KINDS[usize::from(choice as u8 - b'1')];
                     let command = self.config.preset_command(kind);
                     match config::executable(&command) {
@@ -329,7 +340,7 @@ impl Setup {
                         Err(error) => self.error = Some(format!("{error:#}")),
                     }
                 }
-                KeyCode::Char('7') => {
+                KeyCode::Char(CUSTOM_KEY) => {
                     self.custom = Some(String::new());
                     self.error = None;
                 }
@@ -488,7 +499,7 @@ impl Setup {
             } else {
                 (
                     self.menu_lines(width),
-                    if (11..=16).contains(&self.selected) {
+                    if (MODELS..DONE).contains(&self.selected) {
                         vec![
                             ("↑↓", "agent"),
                             ("←→", "field"),
@@ -512,8 +523,11 @@ impl Setup {
         frame.render_widget(block, panel_area);
         let paragraph = Paragraph::new(lines).wrap(Wrap { trim: false });
         let scroll = if self.command.is_none() && self.custom.is_none() && self.editing.is_none() {
-            (self.selected + 1 + usize::from(self.selected >= 7) + usize::from(self.selected >= 11))
-                .saturating_sub(usize::from(inner.height).saturating_sub(2)) as u16
+            (self.selected
+                + 1
+                + usize::from(self.selected >= NAMING)
+                + usize::from(self.selected >= MODELS))
+            .saturating_sub(usize::from(inner.height).saturating_sub(2)) as u16
         } else if !self.choices.is_empty() {
             (self.cursor + 2).saturating_sub(inner.height as usize) as u16
         } else {
@@ -549,7 +563,7 @@ impl Setup {
             ));
         }
         rows.push(choice_line(
-            '7',
+            CUSTOM_KEY,
             "Custom command",
             !self.config.auto_name.command.is_empty(),
             false,
@@ -580,7 +594,7 @@ impl Setup {
             width.saturating_sub(2),
         ));
         for (i, row) in rows.into_iter().enumerate() {
-            if i == 7 {
+            if i == NAMING {
                 lines.push(heading("Preferences", width));
             }
             let mut spans = vec![Span::styled(
@@ -608,7 +622,7 @@ impl Setup {
                 (false, defaults.model, model_width),
                 (true, defaults.effort, effort_width),
             ] {
-                let active = self.selected == 11 + i && self.effort_column == effort;
+                let active = self.selected == MODELS + i && self.effort_column == effort;
                 let style = if active {
                     Style::default().fg(LAVENDER).bg(SURFACE0).bold()
                 } else if value.is_empty() {
@@ -626,7 +640,7 @@ impl Setup {
             lines.push(Line::from(spans));
         }
         lines.push(Line::styled(
-            if self.selected == 17 {
+            if self.selected == DONE {
                 "› Done"
             } else {
                 "  Done"
@@ -782,7 +796,7 @@ mod tests {
             open: true,
             ..Setup::default()
         };
-        for _ in 0..17 {
+        for _ in 0..DONE {
             setup.key(KeyEvent::from(KeyCode::Down));
         }
         let text = rendered(&mut setup, 38, 20);
@@ -790,7 +804,7 @@ mod tests {
         setup.key(KeyEvent::from(KeyCode::Enter));
         assert!(!setup.open);
         setup.open = true;
-        setup.selected = 13;
+        setup.selected = MODELS + 2;
         setup.key(KeyEvent::from(KeyCode::Char(' ')));
         assert!(setup.editing.is_some());
         setup.key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL));
@@ -866,7 +880,7 @@ mod tests {
             text.lines()
                 .any(|row| row.contains("claude") && row.matches("default").count() == 2)
         );
-        setup.selected = 15;
+        setup.selected = MODELS + 4;
         setup.key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
         setup.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
         assert_eq!(setup.editing.take(), Some((Kind::Pi, true, String::new())));
