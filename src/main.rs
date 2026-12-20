@@ -247,7 +247,7 @@ enum Cmd {
         /// Give up waiting after this many seconds
         #[arg(long, requires = "wait")]
         timeout: Option<u64>,
-        /// Arguments after `--`, passed verbatim to the agent CLI
+        /// Agent flags after `--` (for fx, -m is shorthand for --model)
         #[arg(last = true, value_name = "AGENT_ARGS")]
         agent_args: Vec<String>,
     },

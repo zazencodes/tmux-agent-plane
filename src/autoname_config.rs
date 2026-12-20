@@ -22,7 +22,10 @@ pub struct AgentDefaults {
 }
 
 impl Config {
-    pub fn spawn_args(&self, kind: Kind, explicit: Vec<String>) -> Vec<String> {
+    pub fn spawn_args(&self, kind: Kind, mut explicit: Vec<String>) -> Result<Vec<String>> {
+        if kind == Kind::Fx {
+            crate::agents::fx::normalize_model_args(&mut explicit)?;
+        }
         let mut model = false;
         let mut effort = false;
         let mut flags = explicit
@@ -63,7 +66,7 @@ impl Config {
         }
         // Effort belongs to the configured model. A one-off model chooses its own effort.
         if model {
-            return explicit;
+            return Ok(explicit);
         }
         let mut defaults = self.launch_args(kind);
         if effort {
@@ -74,7 +77,7 @@ impl Config {
             });
         }
         defaults.extend(explicit);
-        defaults
+        Ok(defaults)
     }
 
     pub fn launch_args(&self, kind: crate::index::Kind) -> Vec<String> {
@@ -427,6 +430,7 @@ mod tests {
         let cfg = parse(br#"{"defaults":{"codex":{"model":"saved","effort":"high"}}}"#).unwrap();
         let args = |items: &[&str]| {
             cfg.spawn_args(Kind::Codex, items.iter().map(|s| s.to_string()).collect())
+                .unwrap()
         };
         assert_eq!(
             args(&["--no-alt-screen"]),
@@ -443,6 +447,30 @@ mod tests {
             args(&["-c", "model_reasoning_effort='low'"]),
             ["--model", "saved", "-c", "model_reasoning_effort='low'"]
         );
+    }
+
+    #[test]
+    fn fx_spawn_model_overrides_saved_model_and_effort() {
+        let cfg = parse(br#"{"defaults":{"fx":{"model":"saved","effort":"high"}}}"#).unwrap();
+        let args = |items: &[&str]| {
+            cfg.spawn_args(Kind::Fx, items.iter().map(|s| s.to_string()).collect())
+        };
+        for flag in ["-m", "--model"] {
+            let explicit = args(&[flag, "gpt-6.1-terra"]).unwrap();
+            let launch = (Kind::Fx.adapter().launch)(Some("-m task"), &explicit).unwrap();
+            assert_eq!(launch.args, ["--model", "gpt-6.1-terra", "--", "-m task"]);
+        }
+        assert_eq!(
+            args(&["-m=other", "--effort", "low"]).unwrap(),
+            ["--model=other", "--effort", "low"]
+        );
+        assert_eq!(
+            args(&["--ask", "--", "-m"]).unwrap(),
+            ["--model", "saved", "--effort", "high", "--ask", "--", "-m"]
+        );
+        for invalid in [&["-m"][..], &["--model", "--ask"], &["-m="], &["--model= "]] {
+            assert!(args(invalid).is_err());
+        }
     }
 
     #[test]

@@ -4,6 +4,30 @@ use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
 use std::process::Command;
 
+/// Normalize before merging defaults so a one-off model also overrides saved effort.
+pub fn normalize_model_args(args: &mut [String]) -> Result<()> {
+    let mut flags = args.iter_mut().peekable();
+    while let Some(arg) = flags.next() {
+        match arg.as_str() {
+            "--" => break,
+            "-m" => *arg = "--model".into(),
+            "--model" => {}
+            _ if arg.starts_with("-m=") => arg.replace_range(..2, "--model"),
+            _ if arg.starts_with("--model=") => {}
+            _ => continue,
+        }
+        let value = arg
+            .split_once('=')
+            .map(|(_, value)| value)
+            .or_else(|| flags.peek().map(|next| next.as_str()));
+        ensure!(
+            value.is_some_and(|id| !id.trim().is_empty() && !id.starts_with('-')),
+            "fx requires a model ID after --model or -m (see fx models)"
+        );
+    }
+    Ok(())
+}
+
 pub fn launch(task: Option<&str>, agent_args: &[String]) -> Result<Launch> {
     let mut args = agent_args.to_vec();
     if let Some(task) = task {
