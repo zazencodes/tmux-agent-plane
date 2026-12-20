@@ -29,9 +29,9 @@ Install and configure tmux-agent-plane with me: https://github.com/zazencodes/tm
 
 https://github.com/user-attachments/assets/aa11b86c-dab4-4c0a-b485-0f2c2e8fea59
 
-Start Claude Code, Codex or Antigravity in any tmux pane, the way you already do. `tmux-agent-plane` finds your agents, tracks whether each is working, waiting on you or done, and shows them in your status bar and agent list. The CLI and agent skill give your agents the same view, so they can check on, message, wait for or start each other.
+Start Claude Code, Codex, Antigravity or fx in any tmux pane, the way you already do. `tmux-agent-plane` finds your agents, tracks whether each is working, waiting on you or done, and shows them in your status bar and agent list. The CLI and agent skill give your agents the same view, so they can check on, message, wait for or start each other.
 
-Claude Code, Codex and Antigravity use native signals. Add Pi, OpenCode or Grok Build with the opt-in integrations under [More agents](#more-agents): Pi and OpenCode use publishers built on their official extension APIs; Grok Build uses its official leader mode.
+Claude Code, Codex, Antigravity and fx use native signals. Add Pi, OpenCode or Grok Build with the opt-in integrations under [More agents](#more-agents): Pi and OpenCode use publishers built on their official extension APIs; Grok Build uses its official leader mode.
 
 ## Features
 
@@ -64,7 +64,7 @@ Claude Code, Codex and Antigravity use native signals. Add Pi, OpenCode or Grok 
 ## Requirements
 
 - tmux 3.3 or newer
-- At least one supported agent CLI: Claude Code, Codex, Antigravity, Pi, OpenCode or Grok Build
+- At least one supported agent CLI: Claude Code, Codex, Antigravity, Pi, OpenCode, Grok Build or fx
 - `lsof` for Antigravity process/session association and background task ports (included with macOS; install it on Linux when using agy or tasks)
 - Rust and a C compiler, to build it (SQLite is bundled)
 - macOS or Linux. Desktop notifications use `osascript` on macOS and `notify-send` on Linux.
@@ -234,7 +234,7 @@ set -g @agent-plane-keys-toggle-key e
 
 While editing a search, filter or name, letters are text. `Ctrl-W` deletes a word and `Ctrl-U` clears it. The footer shows the controls for the current action.
 
-`c` offers Claude Code, Codex, Antigravity (`agy`), Pi, OpenCode and Grok Build. Antigravity opens in the selected project and appears in the agent list after you send its first message. Pi, OpenCode and Grok Build always appear in the picker, but are tracked only once their [optional integrations](#more-agents) are set up. Like `Enter`, `c` refuses a session another client is using.
+`c` offers Claude Code, Codex, Antigravity (`agy`), Pi, OpenCode, Grok Build and fx. Antigravity and fx open in the selected project and appear in the agent list after you send their first message. Pi, OpenCode and Grok Build always appear in the picker, but are tracked only once their [optional integrations](#more-agents) are set up. Like `Enter`, `c` refuses a session another client is using.
 
 An agent in a linked window has one index row, displayed under the first session by name. It counts as visible when its pane is visible through any link.
 
@@ -426,7 +426,7 @@ tmux-agent-plane recent --json
 tmux-agent-plane revive <id>        # id from recent
 ```
 
-All six kinds use their native resume command. Pi/OpenCode need their publishers and Grok Build needs leader mode as usual. For Codex, include its conversation ID in the native terminal title, ahead of the task and project so it survives title length limits. Add this to your Codex config (`$CODEX_HOME/config.toml`, normally `~/.codex/config.toml`):
+All seven kinds use their native resume command. Pi/OpenCode need their publishers and Grok Build needs leader mode as usual. For Codex, include its conversation ID in the native terminal title, ahead of the task and project so it survives title length limits. Add this to your Codex config (`$CODEX_HOME/config.toml`, normally `~/.codex/config.toml`):
 
 ```toml
 [tui]
@@ -448,7 +448,7 @@ tmux-agent-plane restore --no-tasks   # the agents only
 tmux-agent-plane restore --discard    # forget them
 ```
 
-Each agent reopens its own conversation through the same interactive login shell as `spawn`, so your aliases apply: `claude --resume <id>`, `codex resume <id>`, `opencode --session <id>`, `grok --resume <id>`, `agy --conversation <id>` and `pi --session <id>`. A Codex agent needs the [terminal title setting above](#recently-closed-conversations). An agent without a recorded conversation ID is listed with the reason, and its pane comes back as a shell. A session that is missing is created, each window comes back at its index (or the next free one) with its name and every pane, then its recorded layout. Other panes come back as login shells in their folders. An agent gets its name back when it had been given one (by `spawn --name`, `rename`, `r` or AI naming), and a default name otherwise; parent links point at the restored parents. Restored agents stay where they are rather than moving to the session named after their folder. Tasks start again under their names, with the agent that started them.
+Each agent reopens its own conversation through the same interactive login shell as `spawn`, so your aliases apply: `claude --resume <id>`, `codex resume <id>`, `opencode --session <id>`, `grok --resume <id>`, `agy --conversation <id>`, `pi --session <id>` and `fx --resume <id>`. A Codex agent needs the [terminal title setting above](#recently-closed-conversations). An agent without a recorded conversation ID is listed with the reason, and its pane comes back as a shell. A session that is missing is created, each window comes back at its index (or the next free one) with its name and every pane, then its recorded layout. Other panes come back as login shells in their folders. An agent gets its name back when it had been given one (by `spawn --name`, `rename`, `r` or AI naming), and a default name otherwise; parent links point at the restored parents. Restored agents stay where they are rather than moving to the session named after their folder. Tasks start again under their names, with the agent that started them.
 
 An agent whose conversation already runs again, or whose folder is gone, stays closed and is listed with the reason. Anything that fails is printed and written to `daemon.log`, and the rest still comes back; either way the pending restore is then forgotten. A later restart of tmux replaces a pending restore with the newer one. The roster leaves out sidebars, so a restored window gets one when the sidebar is open, and it changes only after a scan without faults has held for three seconds, so agents that exit while the machine shuts down are still remembered.
 
@@ -470,8 +470,9 @@ Everything after `--` is passed verbatim to the agent CLI, each argument quoted 
 | `opencode` | `opencode <args> --prompt '<task>'` |
 | `agy` | `agy <args> --prompt-interactive '<task>'` |
 | `grok` | `grok <args> -- '<task>'` |
+| `fx` | `fx <args> -- '<task>'` |
 
-All kinds except agy can be spawned without a task. `spawn agy` requires a task and fails immediately if it is missing: agy publishes no state until its first turn. An agy started by hand appears once you send its first message; before then, use `read <pane-id>` and `keys <pane-id> ...`. Pi and OpenCode need their opt-in publisher installed before `spawn` can detect them; Grok needs leader mode.
+All kinds except agy and fx can be spawned without a task. `spawn agy` and `spawn fx` require a task and fail immediately if it is missing: neither publishes state until its first turn. An agy or fx started by hand appears once you send its first message; before then, use `read <pane-id>` and `keys <pane-id> ...`. Pi and OpenCode need their opt-in publisher installed before `spawn` can detect them; Grok needs leader mode.
 
 ### Configuration
 
@@ -479,7 +480,7 @@ Press `o` in the sidebar or picker to open configuration at the bottom left. Use
 
 - **Sidebar panels:** choose whether new sidebars show tasks, quota and the graph. Tasks and the graph start enabled; quota starts hidden. Every sidebar follows task and graph visibility within half a second. Pressing `t` or `p` in a sidebar saves the same setting, so hidden tasks stay hidden across windows, new tasks and reopening sidebars until you show them again. Quota changes apply to this sidebar immediately and to other sidebars when they next open.
 - **Background agent:** choose a CLI preset or custom command for automatic naming, then review and accept its command. Enable automatic naming separately.
-- **Agent defaults** set the model and effort for the launcher, `spawn`, and built-in background presets. Open Model to choose from the installed CLI’s catalog, or select Agent default to use the CLI’s own model. Claude, Codex and Antigravity list effort levels for the selected model. Grok Build, Pi and OpenCode accept typed effort values. Changing the model resets effort to the CLI’s default.
+- **Agent defaults** set the model and effort for the launcher, `spawn`, and built-in background presets. Open Model to choose from the installed CLI’s catalog, or select Agent default to use the CLI’s own model. Claude, Codex, Antigravity and fx list effort levels for the selected model. Grok Build, Pi and OpenCode accept typed effort values. Changing the model resets effort to the CLI’s default.
 
 Settings live in `${XDG_CONFIG_HOME:-$HOME/.config}/tmux-agent-plane/config.json`. The daemon picks up changes without a restart. The separate `config.toml` in [Install step 5](#install) holds instructions for agents using the skill.
 
@@ -535,7 +536,7 @@ The footer shows `cleaning up…`, then what closed, such as `closed 3 agents, 1
 | `kill <agent>` | Close the agent's pane |
 | `background "<prompt>"` | Run the background agent from `o` → Configure once with the prompt and print its answer, for your own scripts and hooks (using the same small model as naming and cleanup), not to delegate work; use `spawn` for an interactive agent. Fails when no background agent is chosen, and after 60 seconds |
 | `quota [--json]` | Read how much of each plan is left, fresh, through the daemon. `--json` adds each group's remaining percent, limiting window and runway, and each window's pace |
-| `spawn claude\|codex\|pi\|opencode\|agy\|grok ["<task>"] [--in pane\|window\|session] [--session SESSION] [--workspace W] [--cwd DIR] [--name NAME] [--parent NAME] [--wait] [--timeout S] [-- AGENT_ARGS...]` | Start an agent. Arguments after `--` go verbatim to the agent CLI. `--in pane` (default) splits the caller's pane; `--session` selects an existing project with `--in window`, or names a new one with `--in session`, which joins the caller's workspace or `--workspace` |
+| `spawn claude\|codex\|pi\|opencode\|agy\|grok\|fx ["<task>"] [--in pane\|window\|session] [--session SESSION] [--workspace W] [--cwd DIR] [--name NAME] [--parent NAME] [--wait] [--timeout S] [-- AGENT_ARGS...]` | Start an agent. Arguments after `--` go verbatim to the agent CLI. `--in pane` (default) splits the caller's pane; `--session` selects an existing project with `--in window`, or names a new one with `--in session`, which joins the caller's workspace or `--workspace` |
 | `task start <name> [--cwd DIR] -- <command>...` | Start a long-running command in the background, or reuse the running task of that name and command. Different work under a taken name fails |
 | `task list [--json]` | Background tasks: state (`running` or `exited <code>`), listening ports, cwd, starter, age and command |
 | `task read <name> [--lines N]` | The task's screen, plus N lines of scrollback |
@@ -565,6 +566,7 @@ Read a blocked question before replying: `tmux-agent-plane read reviewer`, then 
 - **Pi** publishes PID, pane, native session, live activity, UI prompts, and completed-turn counts through the opt-in extension in `extensions/pi/`.
 - **OpenCode** publishes its active TUI session and native status, permission and question snapshots through the opt-in TUI publisher plugin in `extensions/opencode/`. Its default TUI has no external HTTP listener.
 - **Grok Build** uses the official leader roster's `working`, `needs_input` and `idle` states. Native active-session records tie each local resident session to its live TUI process. The blinking terminal title is not used for state.
+- **fx** lists its open conversations with `fx sessions --live --all --json`: session id, title, `working` or `idle`, and the process that holds each one. The daemon runs it only while an `fx` process runs under a pane, and joins each conversation to its pane through that process. One fx running several `--instances` is one agent, shown by its busiest, most recently updated conversation. fx reports a permission prompt or question as `working`, so fx agents never show `blocked`.
 - **The daemon** scans all enabled kinds once a second for every pane on the tmux server. It marks a turn that ends off screen as `done` until the pane is on screen, writes the index to `~/.local/state/tmux-agent-plane/agents.json` along with each window's active pane, the sidebar row order and the last agent used, sets the `@agent_plane_status` tmux option, and sends notifications. It also keeps hidden windows at the size they will be shown at, so moving between agents resizes nothing: about two seconds after your terminal changes size, each hidden window gets one resize to its final layout, and tmux's global `default-size` follows so new windows start right. Agents redraw once per size change, off screen; idle, this runs nothing. Windows on screen, zoomed windows and any `window-size` other than tmux's default `latest` are left alone, as is everything while attached clients show different sizes. It runs detached from tmux jobs, exits with the tmux server, and starting it again keeps the existing watcher. Lifecycle and daemon errors are appended to `daemon.log` alongside the index (`$XDG_STATE_HOME/tmux-agent-plane/daemon.log` when set).
 - **Workspaces** are a tmux user option on each session. The daemon gives every new session one, sets each session's own `@agent_plane_status`, and publishes each agent's, window's and task's workspace in the index, which the sidebar, picker and agent keys filter by.
 - **Background tasks** are panes in the `agent-plane-tasks` session whose tmux pane options hold the task's name, folder, command, starter and start time, with `remain-on-exit` so a finished task keeps its exit status. The daemon adds them to the index each second, never as agents, with their listening ports from `lsof` on each task's process tree at most every five seconds.
@@ -574,7 +576,7 @@ Read a blocked question before replying: `tmux-agent-plane read reviewer`, then 
 ## Notes
 
 - Pi and OpenCode are opt-in. Without their publisher status files, those kinds remain untracked and require no setup. A live opted-in publisher with malformed, unknown or stale status fails loudly; dead process files are ignored.
-- Pi and OpenCode publish durable completion counters, so waits observe turns that finish between daemon polls. Claude Code, Codex, agy and Grok are sampled: a turn entirely between polls can be missed by `send --wait` or `spawn --wait`.
+- Pi and OpenCode publish durable completion counters, so waits observe turns that finish between daemon polls. Claude Code, Codex, agy, Grok and fx are sampled: a turn entirely between polls can be missed by `send --wait` or `spawn --wait`.
 - Codex tool shells may inherit a stale `TMUX_PANE` from a shared app-server. `list` works and marks no caller; `spawn --in window` and `--in session` work without a parent. Optional `--parent <its name>` records a known parent; omitting it explicitly creates an independent agent. Thread IDs and server process ancestry do not establish a thread-to-pane association; agents must never ask the user to confirm their identity merely to delegate. Self references, inherited-pane targets and `spawn --in pane` fail with a clear error. Use explicit agent names and window/session spawning.
 
 - Antigravity appears after its first message and native folder trust acceptance. Named projects (including resumed/forked projects) and `--settings` overlays excluding the cwd from `trustedWorkspaces` stay untracked because live trust cannot be proven.

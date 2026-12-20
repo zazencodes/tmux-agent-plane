@@ -43,6 +43,7 @@ fn meaningful(agent: &Agent) -> bool {
             "claude code",
             "antigravity cli",
             "grok build",
+            "untitled session",
             "new session",
             "action required",
         ]
@@ -695,6 +696,7 @@ mod tests {
             Kind::Opencode,
             Kind::Agy,
             Kind::Grok,
+            Kind::Fx,
         ] {
             let mut agent = agent();
             agent.kind = kind;

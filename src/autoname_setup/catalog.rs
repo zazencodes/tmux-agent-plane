@@ -19,7 +19,7 @@ pub struct Model {
 }
 
 pub fn has_effort_picker(kind: Kind) -> bool {
-    matches!(kind, Kind::Claude | Kind::Codex | Kind::Agy)
+    matches!(kind, Kind::Claude | Kind::Codex | Kind::Agy | Kind::Fx)
 }
 
 pub fn load(kind: Kind) -> Result<Vec<Model>> {
@@ -89,6 +89,7 @@ pub fn load(kind: Kind) -> Result<Vec<Model>> {
         Kind::Grok => grok_models(&run("grok", &["models"], None)?)?,
         Kind::Pi => pi_models(&run("pi", &["--list-models"], None)?)?,
         Kind::Opencode => opencode_models(&run("opencode", &["models"], None)?)?,
+        Kind::Fx => fx_models(&run("fx", &["models", "--json"], None)?)?,
     };
     ensure!(!models.is_empty(), "{} returned no models", kind.as_str());
     Ok(models)
@@ -102,6 +103,35 @@ impl Model {
             ..Self::default()
         }
     }
+}
+
+fn fx_models(output: &str) -> Result<Vec<Model>> {
+    #[derive(Deserialize)]
+    struct Catalog {
+        kind: String,
+        models: Vec<FxModel>,
+    }
+    #[derive(Deserialize)]
+    struct FxModel {
+        id: String,
+        name: String,
+        efforts: Vec<String>,
+    }
+    let catalog: Catalog = serde_json::from_str(output).context("parsing fx models")?;
+    ensure!(
+        catalog.kind == "models",
+        "unexpected fx models kind {:?}",
+        catalog.kind
+    );
+    Ok(catalog
+        .models
+        .into_iter()
+        .map(|m| Model {
+            id: m.id,
+            name: m.name,
+            efforts: m.efforts,
+        })
+        .collect())
 }
 
 fn grok_models(output: &str) -> Result<Vec<Model>> {
@@ -243,9 +273,9 @@ fn installed_catalogs() {
 }
 
 #[test]
-#[ignore = "requires Grok, Pi and OpenCode to be installed and configured"]
+#[ignore = "requires Grok, Pi, OpenCode and fx to be installed and configured"]
 fn installed_model_only_catalogs() {
-    for kind in [Kind::Grok, Kind::Pi, Kind::Opencode] {
+    for kind in [Kind::Grok, Kind::Pi, Kind::Opencode, Kind::Fx] {
         let models = load(kind).unwrap();
         println!("{}: {} models", kind.as_str(), models.len());
     }
@@ -280,4 +310,16 @@ fn parses_native_model_selectors() {
     assert!(grok_models("You are not authenticated.").is_err());
     assert!(pi_models("No models available.").is_err());
     assert!(opencode_models("No models available.").is_err());
+}
+
+#[test]
+fn parses_the_fx_model_catalog() {
+    let models = fx_models(
+        r#"{"kind":"models","count":1,"models":[{"id":"anthropic/claude-opus-5.5","name":"Claude Opus 5.5","efforts":["low","high"],"fast":false,"ultrafast":false}]}"#,
+    )
+    .unwrap();
+    assert_eq!(models[0].id, "anthropic/claude-opus-5.5");
+    assert_eq!(models[0].name, "Claude Opus 5.5");
+    assert_eq!(models[0].efforts, ["low", "high"]);
+    assert!(fx_models(r#"{"kind":"live_sessions","models":[]}"#).is_err());
 }

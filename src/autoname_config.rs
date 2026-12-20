@@ -309,11 +309,13 @@ impl Config {
                 "--single",
                 "{prompt}",
             ],
+            Kind::Fx => &["--no-save", "--ask", "--no-color", "--", "{prompt}"],
         };
         let mut command = vec![kind.as_str().into()];
         match kind {
             Kind::Codex => command.push("exec".into()),
             Kind::Opencode => command.push("run".into()),
+            Kind::Fx => command.push("ask".into()),
             _ => {}
         }
         command.extend(self.launch_args(kind));

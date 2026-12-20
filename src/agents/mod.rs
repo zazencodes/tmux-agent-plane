@@ -2,6 +2,7 @@
 pub mod agy;
 pub mod claude;
 pub mod codex;
+pub mod fx;
 pub mod grok;
 pub mod opencode;
 pub mod pi;

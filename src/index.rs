@@ -17,11 +17,12 @@ pub enum Kind {
     Opencode,
     Agy,
     Grok,
+    Fx,
 }
 
 impl Kind {
     pub fn adapter(self) -> crate::agents::Adapter {
-        use crate::agents::{Adapter, agy, claude, codex, grok, opencode, pi};
+        use crate::agents::{Adapter, agy, claude, codex, fx, grok, opencode, pi};
         match self {
             Self::Claude => Adapter {
                 scan: claude::scan,
@@ -53,6 +54,11 @@ impl Kind {
                 launch: grok::launch,
                 resume: grok::resume,
             },
+            Self::Fx => Adapter {
+                scan: fx::scan,
+                launch: fx::launch,
+                resume: fx::resume,
+            },
         }
     }
 
@@ -64,6 +70,7 @@ impl Kind {
             Kind::Opencode => "opencode",
             Kind::Agy => "agy",
             Kind::Grok => "grok",
+            Kind::Fx => "fx",
         }
     }
 }

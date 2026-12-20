@@ -21,6 +21,8 @@ before 1.0, a breaking change bumps the minor version.
 
 ### Added
 
+- fx agents from Vercel Labs are tracked with no setup, using `fx sessions --live`. They show working, done and idle with their session title, can be started with `spawn fx "<task>"` or `c`, revived from history, and have model, effort and background presets in `o` → Configure. fx reports permission prompts as working, so fx agents never show blocked.
+
 - `Ctrl-U`/`Ctrl-D` and `PageUp`/`PageDown` move half a page up and down the sidebar and picker lists, as in Vim.
 
 - The Agent Plane skill can review every project with `turnover` and start one orchestrator per approved project. Its separate `clean` workflow lets you choose which unused tmux sessions to close.

@@ -1136,6 +1136,7 @@ mod tests {
             (Kind::Grok, "grok", "--resume"),
             (Kind::Agy, "agy", "--conversation"),
             (Kind::Pi, "pi", "--session"),
+            (Kind::Fx, "fx", "--resume"),
         ] {
             let launch = recorded(kind, Some("id-1")).resume().unwrap();
             assert_eq!(launch.command, command);

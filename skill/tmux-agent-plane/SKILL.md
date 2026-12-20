@@ -2,7 +2,7 @@
 name: tmux-agent-plane
 description: >-
   Use before any tmux command that touches coding agents (Claude Code, Codex, Pi,
-  OpenCode, Antigravity, Grok Build). Covers listing, reading, messaging, answering,
+  OpenCode, Antigravity, Grok Build, fx). Covers listing, reading, messaging, answering,
   waiting for, showing, closing, starting or delegating to agents, managing
   orchestrators, organizing projects and workspaces, reviewing every project for
   turnover, and cleaning up unused tmux sessions.
@@ -10,7 +10,7 @@ description: >-
 
 # tmux-agent-plane
 
-A background daemon tracks Claude Code, Codex and Antigravity in the user's tmux. Pi and OpenCode require their opt-in publishers; Grok Build requires official leader mode and is currently supported on macOS. See the repository README More agents for installation. Without an optional integration, that kind stays untracked. Each agent has a name (`claude-154`, or one given at spawn), a tmux pane id (`%154`) and a state:
+A background daemon tracks Claude Code, Codex, Antigravity and fx in the user's tmux. Pi and OpenCode require their opt-in publishers; Grok Build requires official leader mode and is currently supported on macOS. See the repository README More agents for installation. Without an optional integration, that kind stays untracked. Each agent has a name (`claude-154`, or one given at spawn), a tmux pane id (`%154`) and a state:
 
 - `working`: running a turn.
 - `blocked`: waiting on a person: a question, a permission prompt, a dialog. `detail` says what, when the agent reports it.
@@ -43,7 +43,7 @@ tmux-agent-plane rename self <name>
 
 A name is one short kebab-case word for the work, 2 to 3 words joined by `-`, at most 20 characters: `auth-refactor`, `billing-tests`, `release-notes`. Never rename an agent the user has already named.
 
-Optional AI auto-naming is off by default and configured by the user with `o` in the sidebar. The menu also sets launch model and effort defaults in config.json for the launcher, `spawn`, and built-in background presets. All six agents offer model pickers. Claude, Codex and Antigravity offer effort pickers for the selected model. Grok Build, Pi and OpenCode accept typed effort values. Changing the model resets effort to the CLI’s default. Use arrows/j/k to select, Enter/Space to choose or toggle, Done to close, and Esc/Ctrl+C to leave. Automatic naming applies to agents with a meaningful title and an unassigned default name. Explicit `--name`, `rename` and sidebar `r` assignments are always preserved.
+Optional AI auto-naming is off by default and configured by the user with `o` in the sidebar. The menu also sets launch model and effort defaults in config.json for the launcher, `spawn`, and built-in background presets. All seven agents offer model pickers. Claude, Codex, Antigravity and fx offer effort pickers for the selected model. Grok Build, Pi and OpenCode accept typed effort values. Changing the model resets effort to the CLI’s default. Use arrows/j/k to select, Enter/Space to choose or toggle, Done to close, and Esc/Ctrl+C to leave. Automatic naming applies to agents with a meaningful title and an unassigned default name. Explicit `--name`, `rename` and sidebar `r` assignments are always preserved.
 
 ## Report project leadership
 
@@ -109,7 +109,7 @@ tmux-agent-plane toggle-sidebar self  # requires known caller identity; opens/cl
 tmux-agent-plane kill <agent>             # close its pane, ending it
 tmux-agent-plane quota [--json]           # how much of each plan is left (Claude, Codex, agy, Grok), read fresh
 tmux-agent-plane background "<prompt>"    # one-shot background model from o → Configure for naming, cleanup and user scripts/hooks; prints its answer. Never use it to delegate; use spawn
-tmux-agent-plane spawn claude|codex|pi|opencode|agy|grok ["<task>"] [--in pane|window|session] [--session SESSION] [--workspace W] [--cwd DIR] [--name NAME] [--parent NAME] [--wait] [--timeout S] [-- AGENT_ARGS...]
+tmux-agent-plane spawn claude|codex|pi|opencode|agy|grok|fx ["<task>"] [--in pane|window|session] [--session SESSION] [--workspace W] [--cwd DIR] [--name NAME] [--parent NAME] [--wait] [--timeout S] [-- AGENT_ARGS...]
 tmux-agent-plane task list [--json]       # background tasks: state, ports, cwd, starter, command
 tmux-agent-plane task start <name> [--cwd DIR] -- <command>...  # reuses a running task with the same command
 tmux-agent-plane task read <name> [--lines N]
@@ -145,11 +145,13 @@ tmux-agent-plane restore --tasks|--no-tasks|--discard  # bring them back (with t
 
 ## Launch requirements
 
-`spawn` chooses each kind's interactive syntax, with any `--` agent arguments first: `claude <args> <task>`, `codex <args> <task>`, `grok <args> -- <task>`, `pi <args> -- <task>`, `opencode <args> --prompt <task>`, and `agy <args> --prompt-interactive <task>`. Install the Pi/OpenCode publishers or enable Grok leader mode before spawning those kinds. `spawn agy` requires a task and fails immediately without one. An agy started by hand appears after its first message and native folder trust acceptance; before then, address its pane ID with `read` or `keys`. A spawn timeout can mean an optional integration is missing; read the pane and check the documented opt-in setup.
+`spawn` chooses each kind's interactive syntax, with any `--` agent arguments first: `claude <args> <task>`, `codex <args> <task>`, `grok <args> -- <task>`, `pi <args> -- <task>`, `opencode <args> --prompt <task>`, `agy <args> --prompt-interactive <task>`, and `fx <args> -- <task>`. Install the Pi/OpenCode publishers or enable Grok leader mode before spawning those kinds. `spawn agy` and `spawn fx` require a task and fail immediately without one. An fx started by hand appears after its first message; an agy after its first message and native folder trust acceptance; before then, address its pane ID with `read` or `keys`. A spawn timeout can mean an optional integration is missing; read the pane and check the documented opt-in setup.
 
 Antigravity named projects (including resumed/forked projects) and `--settings` overlays excluding the cwd from `trustedWorkspaces` stay untracked because live trust cannot be proven.
 
 Pi/OpenCode publish durable completion counters. Other kinds are sampled once per second, so `send --wait` and task-bearing `spawn --wait` can time out if an entire turn finishes between polls. Do not report such a timeout as a successful test.
+
+fx reports a permission prompt or question as `working`, never `blocked`. A wait on an fx agent can therefore run to its timeout while fx waits on a person: `read` it before reporting it as still working.
 
 ## Talking to an agent and waiting
 

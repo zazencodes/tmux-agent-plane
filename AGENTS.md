@@ -1,6 +1,6 @@
 # AGENTS.md
 
-tmux-agent-plane: a Rust CLI, tmux plugin and agent skill that track and steer Claude Code, Codex, Pi, OpenCode, Antigravity and Grok Build agents running in tmux. See README.md for behaviour.
+tmux-agent-plane: a Rust CLI, tmux plugin and agent skill that track and steer Claude Code, Codex, Pi, OpenCode, Antigravity, Grok Build and fx agents running in tmux. See README.md for behaviour.
 
 ## Layout
 
