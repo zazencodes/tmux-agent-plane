@@ -7,6 +7,8 @@ before 1.0, a breaking change bumps the minor version.
 
 ### Fixed
 
+- Finished or interrupted auto-naming and cleanup failures clear from the status bar after one minute, even when no later job runs. Details remain in daemon.log; ongoing tracking faults stay visible.
+
 - `spawn fx` accepts `-m` as shorthand for `--model` and reports missing model IDs before opening a pane.
 
 - The watcher no longer stops with "ps executable column truncated" when a running program's path contains tabs or other control characters.

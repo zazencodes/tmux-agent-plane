@@ -19,6 +19,12 @@ impl Issue {
             message: format!("{error:#}"),
         }
     }
+
+    /// A finished background job is a brief notice, not an ongoing tracking failure.
+    /// Its full diagnostic stays in daemon.log after the status bar clears.
+    pub fn recent(self, occurred_at: u64, now: u64) -> Option<Self> {
+        (now.saturating_sub(occurred_at) < 60_000).then_some(self)
+    }
 }
 
 /// Successful values and scoped failures from the same operation.
@@ -115,6 +121,33 @@ impl Active {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn completed_job_notice_expires_while_an_active_fault_stays_visible() {
+        let mut active = Active::default();
+        let job = Issue::new("auto-name:worker", anyhow::anyhow!("interrupted"));
+        let scan = Issue::new("scan:pi", anyhow::anyhow!("invalid state"));
+        let mut records = Vec::new();
+        let mut write = |component: &str, message: &str| {
+            records.push(format!("{component}: {message}"));
+            Ok(())
+        };
+        for now in [100, 60_099, 60_100, 60_101] {
+            let mut issues = vec![scan.clone()];
+            issues.extend(job.clone().recent(100, now));
+            active.update_with(&issues, &mut write).unwrap();
+            assert_eq!(active.status().contains("auto-name:worker"), now < 60_100);
+            assert!(active.status().contains("scan:pi"));
+        }
+        assert_eq!(
+            records,
+            [
+                "auto-name:worker: ERROR: interrupted",
+                "scan:pi: ERROR: invalid state",
+                "auto-name:worker: recovered",
+            ]
+        );
+    }
 
     #[test]
     fn recurring_fault_stays_visible_and_recovery_is_logged_once() {

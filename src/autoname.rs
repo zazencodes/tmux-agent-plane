@@ -152,7 +152,7 @@ pub struct Runtime {
     ledger: Ledger,
     job: Option<Job>,
     failed_at: u64,
-    fault: Option<String>,
+    fault: Option<(String, u64)>,
 }
 
 /// Naming state failures are scoped diagnostics; they must never stop tracking.
@@ -191,18 +191,26 @@ impl Runtime {
         };
         let mut fault = None;
         if ledger.attempts.values().any(|v| v == "started") {
-            fault = Some("naming was interrupted; reserved attempts will not repeat".into());
+            fault = Some((
+                "naming was interrupted; reserved attempts will not repeat".into(),
+                index::now_ms(),
+            ));
             for value in ledger.attempts.values_mut().filter(|v| *v == "started") {
                 *value = "interrupted".into();
             }
         }
-        Ok(Self {
+        let runtime = Self {
             path,
             ledger,
             job: None,
             failed_at: 0,
             fault,
-        })
+        };
+        // Acknowledge interruption even when no eligible agent ever starts another job.
+        if runtime.fault.is_some() {
+            runtime.save()?;
+        }
+        Ok(runtime)
     }
 
     fn save(&self) -> Result<()> {
@@ -303,7 +311,10 @@ impl Runtime {
         Ok(if config.auto_name.enabled {
             self.fault
                 .as_ref()
-                .map(|message| Issue::new("auto-name:worker", anyhow::anyhow!(message.clone())))
+                .and_then(|(message, at)| {
+                    Issue::new("auto-name:worker", anyhow::anyhow!(message.clone()))
+                        .recent(*at, now)
+                })
                 .into_iter()
                 .collect()
         } else {
@@ -334,7 +345,7 @@ impl Runtime {
             }
         };
         self.ledger.attempts.insert(key.into(), reason.clone());
-        self.fault = Some(reason);
+        self.fault = Some((reason, now));
         self.failed_at = now;
         None
     }
@@ -560,10 +571,11 @@ mod tests {
                 .settle("a", true, Ok(Outcome::Rejected(rejection())), 5)
                 .is_none()
         );
-        let fault = runtime.fault.clone().unwrap();
+        let (fault, at) = runtime.fault.clone().unwrap();
         assert!(fault.contains("too long") && fault.contains("openspec-skill-installation"));
         assert_eq!(runtime.ledger.attempts["a"], fault);
         assert_eq!(runtime.failed_at, 5);
+        assert_eq!(at, 5);
     }
 
     #[test]
@@ -571,20 +583,20 @@ mod tests {
         let mut runtime = runtime();
         let failure = Err(anyhow::anyhow!("exit status: 2"));
         assert!(runtime.settle("a", false, failure, 5).is_none());
-        assert_eq!(runtime.fault.as_deref(), Some("exit status: 2"));
+        assert_eq!(runtime.fault, Some(("exit status: 2".into(), 5)));
     }
 
     #[test]
-    fn only_a_real_name_clears_a_fault() {
+    fn skipped_jobs_do_not_extend_a_previous_notice() {
         let mut runtime = runtime();
-        runtime.fault = Some("old".into());
+        runtime.fault = Some(("old".into(), 5));
         runtime.failed_at = 5;
         assert!(
             runtime
                 .settle("a", false, Ok(Outcome::Skipped), 9)
                 .is_none()
         );
-        assert_eq!(runtime.fault.as_deref(), Some("old"));
+        assert_eq!(runtime.fault, Some(("old".into(), 5)));
         assert!(runtime.settle("b", false, Ok(Outcome::Named), 9).is_none());
         assert!(runtime.fault.is_none());
         assert_eq!(runtime.failed_at, 0);

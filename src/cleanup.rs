@@ -116,8 +116,12 @@ impl Runtime {
             .status
             .as_ref()
             .filter(|s| s.failed)
-            .map(|s| vec![Issue::new("cleanup", anyhow::anyhow!(s.message.clone()))])
-            .unwrap_or_default())
+            .and_then(|s| {
+                Issue::new("cleanup", anyhow::anyhow!(s.message.clone()))
+                    .recent(s.updated_at, index::now_ms())
+            })
+            .into_iter()
+            .collect())
     }
 }
 
