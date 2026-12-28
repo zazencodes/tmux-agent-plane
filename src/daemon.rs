@@ -227,7 +227,12 @@ fn run_inner() -> Result<()> {
                 notifications.push(&agent.name, &message);
             }
         }
-        issues.extend(notifications.deliver());
+        if !notifications.pending.is_empty() {
+            match crate::autoname_config::read() {
+                Ok(config) => issues.extend(notifications.deliver(&config)),
+                Err(error) => issues.push(Issue::new("notification:config", error)),
+            }
+        }
         // A failed popup is retried while its client is idle. Its failure never announces itself.
         issues.extend(announcements.deliver());
         let mut tasks = tasks.tick(&panes, &processes, now);
@@ -568,7 +573,11 @@ impl Notifications {
             message: message.into(),
         });
     }
-    fn deliver(&mut self) -> Vec<Issue> {
+    fn deliver(&mut self, config: &crate::autoname_config::Config) -> Vec<Issue> {
+        if config.mute_desktop_notifications {
+            self.pending.clear();
+            return Vec::new();
+        }
         self.deliver_with(|n| system_notification(&n.name, &n.message))
     }
     fn deliver_with(&mut self, mut send: impl FnMut(&Notification) -> Result<()>) -> Vec<Issue> {
@@ -1163,6 +1172,16 @@ mod tests {
     fn startup_idle_is_not_a_completion() {
         let a = tick(None, RawState::Idle, false);
         assert_eq!((a.state, a.completions), (State::Idle, 0));
+    }
+
+    #[test]
+    fn muting_desktop_notifications_discards_both_alert_types() {
+        let mut notifications = Notifications::default();
+        notifications.push("first", "finished");
+        notifications.push("second", "needs you");
+        let config = serde_json::from_str(r#"{"mute_desktop_notifications":true}"#).unwrap();
+        assert!(notifications.deliver(&config).is_empty());
+        assert!(notifications.pending.is_empty());
     }
 
     #[test]

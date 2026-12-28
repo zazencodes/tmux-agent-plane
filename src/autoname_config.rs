@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
+    pub mute_desktop_notifications: bool,
     pub auto_name: AutoName,
     pub sidebar: Sidebar,
     pub defaults: std::collections::BTreeMap<String, AgentDefaults>,

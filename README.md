@@ -484,6 +484,8 @@ Press `o` in the sidebar or picker to open configuration at the bottom left. Use
 
 Settings live in `${XDG_CONFIG_HOME:-$HOME/.config}/tmux-agent-plane/config.json`. The daemon picks up changes without a restart. The separate `config.toml` in [Install step 5](#install) holds instructions for agents using the skill.
 
+Set `"mute_desktop_notifications": true` at the top level of `config.json` to silence all tmux-agent-plane desktop alerts. The sidebar still shows completions and blocked prompts.
+
 ### Optional AI naming
 
 AI naming is **off by default**. In `o` → Configure, choose and accept a background agent, then turn on Automatic naming. Setup checks that the executable is installed and shows the command, model and data disclosure. Choosing a command leaves the naming switch unchanged. Setup itself runs no model and changes no folder trust; authenticate the chosen CLI normally first.
