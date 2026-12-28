@@ -421,7 +421,8 @@ mod tests {
         let directory = fixture.0.join("Agent App");
         std::fs::create_dir(&directory).unwrap();
         let executable = directory.join("codex");
-        std::fs::copy("/bin/sh", &executable).unwrap();
+        // macOS kills copies of system programs, so link to the shell.
+        std::os::unix::fs::symlink("/bin/sh", &executable).unwrap();
         let child = Child(
             std::process::Command::new(&executable)
                 .args(["-c", "read line"])
