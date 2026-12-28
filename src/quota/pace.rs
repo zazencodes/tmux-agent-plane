@@ -81,7 +81,7 @@ pub fn pace(window: &Window, now: Time, stale: bool) -> Option<Pace> {
         time_remaining_percent: time_remaining,
         elapsed_percent: elapsed,
         reserve_percent_points: reserve,
-        burn_multiple: (elapsed > 0.0).then(|| used / elapsed),
+        burn_multiple: (elapsed > 0.0).then_some(used / elapsed),
         projected_exhausted_at,
         cycle_seconds,
     })
