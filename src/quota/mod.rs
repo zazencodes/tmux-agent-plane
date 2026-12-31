@@ -5,6 +5,7 @@
 mod agy;
 mod claude;
 pub(crate) mod codex;
+mod devin;
 pub mod fetch;
 mod grok;
 mod http;
@@ -29,10 +30,17 @@ pub enum ProviderId {
     Codex,
     Agy,
     Grok,
+    Devin,
 }
 
 impl ProviderId {
-    pub const ALL: [ProviderId; 4] = [Self::Claude, Self::Codex, Self::Agy, Self::Grok];
+    pub const ALL: [ProviderId; 5] = [
+        Self::Claude,
+        Self::Codex,
+        Self::Agy,
+        Self::Grok,
+        Self::Devin,
+    ];
 
     pub fn as_str(self) -> &'static str {
         match self {
@@ -40,6 +48,7 @@ impl ProviderId {
             Self::Codex => "codex",
             Self::Agy => "agy",
             Self::Grok => "grok",
+            Self::Devin => "devin",
         }
     }
 }

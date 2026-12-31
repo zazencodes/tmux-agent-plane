@@ -3,7 +3,9 @@
 //! fetch join it.
 
 use super::http::{self, Client};
-use super::{Failure, Outcome, ProviderId, Snapshot, Status, Time, agy, claude, codex, grok};
+use super::{
+    Failure, Outcome, ProviderId, Snapshot, Status, Time, agy, claude, codex, devin, grok,
+};
 use crate::diagnostics;
 use anyhow::{Result, anyhow};
 use chrono::{DateTime, TimeZone, Utc};
@@ -89,6 +91,7 @@ fn run(allow_keychain: bool) -> Result<()> {
                         ProviderId::Codex => codex::fetch(),
                         ProviderId::Agy => agy::fetch(),
                         ProviderId::Grok => grok::fetch(client),
+                        ProviderId::Devin => devin::fetch(client),
                     };
                     (id, outcome)
                 })

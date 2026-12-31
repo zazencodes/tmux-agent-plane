@@ -31,6 +31,8 @@ before 1.0, a breaking change bumps the minor version.
 
 ### Added
 
+- Devin plan quota joins the quota panel and `quota` command. It reads the local Devin CLI login, shows daily and weekly pacing windows with reset times, and honors plans such as Max that have no daily cap.
+
 - Devin CLI agents are tracked with no setup. They show working, done and idle with their session title, and blocked when Devin asks a question or presents a plan. Start them with `spawn devin` or `c`, bring them back from history or after a tmux restart, and set their model, effort and background preset in `o` → Configure. Devin does not record permission prompts, so those show as working.
 
 - Set `mute_desktop_notifications` to `true` in `config.json` to silence desktop alerts for completions and blocked prompts.

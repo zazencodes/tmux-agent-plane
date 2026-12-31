@@ -334,6 +334,7 @@ Each provider is read one way, with the login its own CLI already keeps. Tokens 
 | Codex | Its own `codex app-server`, found on the daemon's `PATH`, asked only for the account and its rate limits. Codex renews its own login. |
 | Antigravity | `agy -p /quota --output-format json`, with `open` and `xdg-open` stubbed out so it can never open a browser. |
 | Grok Build | grok.com's credits for Grok Build, with the session login in `${GROK_HOME:-~/.grok}/auth.json`. API keys are never used. |
+| Devin | The CLI's `GetUserStatus` account read on its configured API server, with the session login in `${XDG_DATA_HOME:-~/.local/share}/devin/credentials.toml`. Plans without a daily cap, such as Max, show only their weekly window. A rejected login means `devin auth login` should be run again. |
 
 **Claude on macOS asks once.** Reading the Keychain item can make macOS ask for permission, so nothing reads it until you allow it: the Claude card says `needs Keychain access · enter allows`. Press `u` until the quota details open, then `Enter`; macOS may show its dialog, where **Always Allow** keeps later reads silent. Once a read succeeds, the daemon remembers your consent in a marker file, `quota-keychain-granted` in its state directory, which holds no secret. Delete it to withdraw consent. If a later read is denied, the marker is removed and the card asks again. Until then only the item's presence is checked, which never shows a dialog. The `quota` command reports the same remedy.
 
