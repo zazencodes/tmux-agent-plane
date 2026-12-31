@@ -19,7 +19,10 @@ pub struct Model {
 }
 
 pub fn has_effort_picker(kind: Kind) -> bool {
-    matches!(kind, Kind::Claude | Kind::Codex | Kind::Agy | Kind::Fx)
+    matches!(
+        kind,
+        Kind::Claude | Kind::Codex | Kind::Agy | Kind::Fx | Kind::Devin
+    )
 }
 
 pub fn load(kind: Kind) -> Result<Vec<Model>> {
@@ -90,6 +93,11 @@ pub fn load(kind: Kind) -> Result<Vec<Model>> {
         Kind::Pi => pi_models(&run("pi", &["--list-models"], None)?)?,
         Kind::Opencode => opencode_models(&run("opencode", &["models"], None)?)?,
         Kind::Fx => fx_models(&run("fx", &["models", "--json"], None)?)?,
+        Kind::Devin => devin_models(&run(
+            "devin",
+            &["models", "list", "--format", "json"],
+            None,
+        )?)?,
     };
     ensure!(!models.is_empty(), "{} returned no models", kind.as_str());
     Ok(models)
@@ -132,6 +140,32 @@ fn fx_models(output: &str) -> Result<Vec<Model>> {
             efforts: m.efforts,
         })
         .collect())
+}
+
+fn devin_models(output: &str) -> Result<Vec<Model>> {
+    #[derive(Deserialize)]
+    struct Catalog {
+        families: Vec<Family>,
+    }
+    #[derive(Deserialize)]
+    struct Family {
+        family_label: String,
+        variants: Vec<Variant>,
+    }
+    #[derive(Deserialize)]
+    struct Variant {
+        model_uid: String,
+        label: String,
+    }
+    let catalog: Catalog = serde_json::from_str(output).context("parsing Devin models")?;
+    Ok(group_efforts(catalog.families.into_iter().flat_map(
+        |family| {
+            family
+                .variants
+                .into_iter()
+                .map(move |v| (v.model_uid, v.label, family.family_label.clone()))
+        },
+    )))
 }
 
 fn grok_models(output: &str) -> Result<Vec<Model>> {
@@ -186,29 +220,42 @@ fn opencode_models(output: &str) -> Result<Vec<Model>> {
 }
 
 fn agy_models(output: &str) -> Result<Vec<Model>> {
+    let rows = output
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| {
+            let (slug, label) = line
+                .trim()
+                .split_once(char::is_whitespace)
+                .context("unexpected agy models output")?;
+            let label = label.trim();
+            let base = label.rsplit_once(" (").map_or(label, |(base, _)| base);
+            Ok((slug.into(), label.into(), base.into()))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    Ok(group_efforts(rows))
+}
+
+/// Joins `<model>-<effort>` IDs into one model per base ID. Rows are ID, label and the
+/// label to use for a model with effort levels.
+fn group_efforts(rows: impl IntoIterator<Item = (String, String, String)>) -> Vec<Model> {
     let mut models: Vec<Model> = Vec::new();
-    for line in output.lines().filter(|line| !line.trim().is_empty()) {
-        let (slug, label) = line
-            .trim()
-            .split_once(char::is_whitespace)
-            .context("unexpected agy models output")?;
+    for (slug, label, base) in rows {
         let variant = slug
             .rsplit_once('-')
             .filter(|(_, level)| matches!(*level, "low" | "medium" | "high" | "xhigh" | "max"));
-        let id = variant.map_or(slug, |(id, _)| id);
+        let id = variant.map_or(slug.as_str(), |(id, _)| id);
         let idx = models.iter().position(|m| m.id == id).unwrap_or_else(|| {
             models.push(Model {
                 id: id.into(),
-                name: label.trim().to_string(),
+                name: label,
                 ..Default::default()
             });
             models.len() - 1
         });
         if let Some((_, level)) = variant {
             models[idx].efforts.push(level.into());
-            if let Some((base, _)) = label.trim().rsplit_once(" (") {
-                models[idx].name = base.into();
-            }
+            models[idx].name = base;
         }
     }
     for model in &mut models {
@@ -218,7 +265,7 @@ fn agy_models(output: &str) -> Result<Vec<Model>> {
                 .position(|&name| name == level)
         });
     }
-    Ok(models)
+    models
 }
 
 fn run(bin: &str, args: &[&str], input: Option<&[u8]>) -> Result<String> {

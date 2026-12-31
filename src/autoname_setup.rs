@@ -35,7 +35,7 @@ pub struct Setup {
     pub saved_sidebar: Option<config::Sidebar>,
 }
 
-const KINDS: [(Kind, &str); 7] = [
+const KINDS: [(Kind, &str); 8] = [
     (Kind::Claude, "Claude Code"),
     (Kind::Codex, "Codex"),
     (Kind::Agy, "Antigravity (agy)"),
@@ -43,6 +43,7 @@ const KINDS: [(Kind, &str); 7] = [
     (Kind::Pi, "Pi"),
     (Kind::Opencode, "OpenCode"),
     (Kind::Fx, "fx"),
+    (Kind::Devin, "Devin"),
 ];
 /// Menu rows: one preset per kind, then these.
 const CUSTOM: usize = KINDS.len();

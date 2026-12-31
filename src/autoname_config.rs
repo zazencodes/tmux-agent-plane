@@ -85,6 +85,13 @@ impl Config {
         let Some(defaults) = self.defaults.get(kind.as_str()) else {
             return Vec::new();
         };
+        // Devin selects effort through the model ID: claude-opus-5-6 at high is claude-opus-5-6-high.
+        if kind == Kind::Devin && !defaults.model.is_empty() && !defaults.effort.is_empty() {
+            return vec![
+                "--model".into(),
+                format!("{}-{}", defaults.model, defaults.effort),
+            ];
+        }
         let mut args = Vec::new();
         if !defaults.model.is_empty() {
             args.extend(["--model".into(), defaults.model.clone()]);
@@ -314,6 +321,15 @@ impl Config {
                 "{prompt}",
             ],
             Kind::Fx => &["--no-save", "--ask", "--no-color", "--", "{prompt}"],
+            Kind::Devin => &[
+                "--permission-mode",
+                "normal",
+                "--respect-workspace-trust",
+                "false",
+                "--print",
+                "--",
+                "{prompt}",
+            ],
         };
         let mut command = vec![kind.as_str().into()];
         match kind {

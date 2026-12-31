@@ -309,7 +309,7 @@ pub(crate) struct CleanupConfirmation {
 const CLEANUP_RESULT_MS: u64 = 15_000;
 
 /// The kinds offered by the new-agent picker, in display order.
-const NEW_AGENT_KINDS: [Kind; 7] = [
+const NEW_AGENT_KINDS: [Kind; 8] = [
     Kind::Claude,
     Kind::Codex,
     Kind::Agy,
@@ -317,6 +317,7 @@ const NEW_AGENT_KINDS: [Kind; 7] = [
     Kind::Opencode,
     Kind::Grok,
     Kind::Fx,
+    Kind::Devin,
 ];
 
 /// The project is pinned when `c` is pressed; rows moving underneath cannot retarget it.
