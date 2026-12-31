@@ -459,10 +459,10 @@ fn fold(
     }
     for (pane, agent) in previous.drain() {
         if panes.iter().any(|p| p.id == pane)
-            && result
-                .issues
-                .iter()
-                .any(|e| e.component == format!("scan:{}", agent.kind.as_str()))
+            && result.issues.iter().any(|e| {
+                e.component == format!("scan:{}", agent.kind.as_str())
+                    || e.component == format!("scan:{}:{pane}", agent.kind.as_str())
+            })
         {
             next.entry(pane).or_insert(agent);
         }
@@ -1029,6 +1029,41 @@ mod tests {
             4,
         );
         assert!(prev.is_empty());
+    }
+
+    #[test]
+    fn pane_scan_fault_preserves_only_its_unseen_state_until_recovery() {
+        let mut d = observation(RawState::Idle, false);
+        d.completed_turns = Some(2);
+        d.completion_epoch = Some("epoch".into());
+        let pane = d.pane.clone();
+        let agent = advance(None, d, 1).unwrap();
+        let mut unrelated = agent.clone();
+        unrelated.pane = "%2".into();
+        let mut other_pane = pane.clone();
+        other_pane.id = "%2".into();
+        let mut prev = HashMap::from([
+            (agent.pane.clone(), agent),
+            (unrelated.pane.clone(), unrelated),
+        ]);
+        let result = fold(
+            &mut prev,
+            batch(
+                Vec::new(),
+                vec![Issue::new("scan:claude:%1", anyhow::anyhow!("ambiguous"))],
+            ),
+            &[pane.clone(), other_pane],
+            2,
+        );
+        assert!(result.values.is_empty());
+        assert_eq!(prev.len(), 1);
+        assert_eq!(prev["%1"].state, State::Done);
+        let mut d = observation(RawState::Idle, false);
+        d.completed_turns = Some(2);
+        d.completion_epoch = Some("epoch".into());
+        let recovered = fold(&mut prev, batch(vec![d], Vec::new()), &[pane], 3);
+        assert_eq!(recovered.values[0].state, State::Done);
+        assert_eq!(recovered.values[0].completions, 2);
     }
 
     #[test]

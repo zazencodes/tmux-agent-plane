@@ -7,6 +7,8 @@ before 1.0, a breaking change bumps the minor version.
 
 ### Fixed
 
+- An agent running another agent CLI as a tool keeps its sidebar row. Conflicting identities withdraw only the affected pane, so other agents of the same types stay visible.
+
 - Finished or interrupted auto-naming and cleanup failures clear from the status bar after one minute, even when no later job runs. Details remain in daemon.log; ongoing tracking faults stay visible.
 
 - `spawn fx` accepts `-m` as shorthand for `--model` and reports missing model IDs before opening a pane.
