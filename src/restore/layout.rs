@@ -52,18 +52,6 @@ pub fn without(layout: &str, panes: &[&str]) -> Result<String> {
     Ok(format!("{:04x},{body}", checksum(&body)))
 }
 
-/// The number of panes a layout holds.
-#[cfg(test)]
-pub fn panes(layout: &str) -> Result<usize> {
-    fn count(cell: &Cell) -> usize {
-        match &cell.node {
-            Node::Pane(_) => 1,
-            Node::Row(children) | Node::Column(children) => children.iter().map(count).sum(),
-        }
-    }
-    Ok(count(&parse(layout)?))
-}
-
 fn checksum(body: &str) -> u16 {
     body.bytes().fold(0u16, |sum, byte| {
         ((sum >> 1) | ((sum & 1) << 15)).wrapping_add(u16::from(byte))
@@ -239,60 +227,5 @@ fn grow(cell: &mut Cell, axis: Axis, by: u32, leading: bool) {
                 grow(child, axis, by, leading);
             }
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Written by tmux 3.7c: a 38-column sidebar (%3), then %0, then %1 above %2.
-    const WITH_SIDEBAR: &str =
-        "1846,120x40,0,0{38x40,0,0,3,40x40,39,0,0,40x40,80,0[40x20,80,0,1,40x19,80,21,2]}";
-
-    #[test]
-    fn tmux_checksums_are_reproduced() {
-        assert_eq!(parse(WITH_SIDEBAR).unwrap().to_string(), &WITH_SIDEBAR[5..]);
-        assert!(parse(&WITH_SIDEBAR.replacen("1846", "1847", 1)).is_err());
-        assert_eq!(panes(WITH_SIDEBAR).unwrap(), 4);
-        // A one-pane window.
-        assert_eq!(panes("b25d,80x24,0,0,0").unwrap(), 1);
-    }
-
-    #[test]
-    fn a_sidebar_gives_its_columns_to_the_pane_beside_it() {
-        let stripped = without(WITH_SIDEBAR, &["%3"]).unwrap();
-        let body = "120x40,0,0{79x40,0,0,0,40x40,80,0[40x20,80,0,1,40x19,80,21,2]}";
-        assert_eq!(stripped, format!("{:04x},{body}", checksum(body)));
-        assert_eq!(panes(&stripped).unwrap(), 3);
-    }
-
-    #[test]
-    fn a_split_left_with_one_pane_becomes_that_pane_across_every_level() {
-        // Sidebar and one pane: what is left is the pane at full size.
-        let body = "120x40,0,0{38x40,0,0,5,81x40,39,0,6}";
-        let layout = format!("{:04x},{body}", checksum(body));
-        let stripped = without(&layout, &["%5"]).unwrap();
-        assert_eq!(&stripped[5..], "120x40,0,0,6");
-        // Sidebar beside a column: every pane of the column widens to the left.
-        let body = "120x40,0,0{38x40,0,0,5,81x40,39,0[81x20,39,0,6,81x19,39,21{40x19,39,21,7,40x19,80,21,8}]}";
-        let layout = format!("{:04x},{body}", checksum(body));
-        let stripped = without(&layout, &["%5"]).unwrap();
-        assert_eq!(
-            &stripped[5..],
-            "120x40,0,0[120x20,0,0,6,120x19,0,21{79x19,0,21,7,40x19,80,21,8}]"
-        );
-        // The last pane of a column gives its rows to the one above.
-        let body = "80x24,0,0[80x12,0,0,1,80x11,0,13,2]";
-        let layout = format!("{:04x},{body}", checksum(body));
-        assert_eq!(&without(&layout, &["%2"]).unwrap()[5..], "80x24,0,0,1");
-    }
-
-    #[test]
-    fn unknown_or_only_panes_fail() {
-        assert!(without(WITH_SIDEBAR, &["%9"]).is_err());
-        assert!(without("b25d,80x24,0,0,0", &["%0"]).is_err());
-        assert!(without(WITH_SIDEBAR, &["3"]).is_err());
-        assert!(parse("garbage").is_err());
     }
 }

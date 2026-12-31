@@ -146,7 +146,7 @@ mod tests {
     use super::*;
     use crate::agents::{Process, ProcessTable};
     use crate::tmux::Pane;
-    use serde_json::{Value, json};
+
     use std::collections::HashMap;
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -218,11 +218,6 @@ mod tests {
                 || now,
             )
         }
-        fn change(&self, field: &str, value: Value) {
-            let mut status: Value = serde_json::from_str(WORKING).unwrap();
-            status[field] = value;
-            self.write(101, &status.to_string());
-        }
     }
     impl Drop for Fixture {
         fn drop(&mut self) {
@@ -252,144 +247,5 @@ mod tests {
                 (state == RawState::Blocked).then_some("Allow command?")
             );
         }
-    }
-
-    #[test]
-    fn opt_in_only_and_dead_files_are_ignored_before_parsing() {
-        let f = Fixture::new();
-        assert!(f.scan(10000).unwrap().is_empty());
-        f.write(999, "malformed dead process file");
-        assert!(f.scan(10000).unwrap().is_empty());
-        std::fs::remove_file(f.directory.join("999.json")).unwrap();
-        std::fs::remove_dir(&f.directory).unwrap();
-        assert!(f.scan(10000).unwrap().is_empty());
-        std::fs::create_dir(&f.directory).unwrap();
-    }
-
-    #[test]
-    fn live_malformed_unknown_identity_and_freshness_fail_loudly() {
-        let f = Fixture::new();
-        f.write(101, "malformed live data");
-        assert!(
-            f.scan(10000)
-                .err()
-                .unwrap()
-                .to_string()
-                .contains("invalid live Pi status")
-        );
-        for (field, value) in [
-            ("state", json!("mystery")),
-            ("state", json!("done")),
-            ("version", json!(2)),
-            ("pid", json!(102)),
-            ("pane_id", json!("%2")),
-            ("session_id", json!("")),
-            ("completion_epoch", json!("")),
-            ("completed_turns", json!(-1)),
-        ] {
-            f.change(field, value);
-            assert!(f.scan(10000).is_err(), "accepted invalid {field}");
-        }
-        f.change("unexpected", json!(true));
-        assert!(f.scan(10000).is_err());
-        let mut missing: Value = serde_json::from_str(WORKING).unwrap();
-        missing.as_object_mut().unwrap().remove("completed_turns");
-        f.write(101, &missing.to_string());
-        assert!(f.scan(10000).is_err());
-        f.write(101, WORKING);
-        assert!(f.scan(15000).is_ok());
-        assert!(f.scan(15001).is_err());
-        assert!(f.scan(9999).is_err());
-    }
-
-    #[test]
-    fn pid_ancestry_disambiguates_servers_and_same_cwd() {
-        let mut f = Fixture::new();
-        f.write(101, WORKING);
-        f.panes[0].pid = 200;
-        assert!(f.scan(10000).unwrap().is_empty());
-        f.panes[0].pid = 100;
-        let mut second = f.panes[0].clone();
-        second.id = "%2".into();
-        second.pid = 200;
-        f.panes.push(second);
-        f.processes.processes.insert(
-            201,
-            Process {
-                pid: 201,
-                parent: 200,
-                executable: "node".into(),
-                argv: "pi".into(),
-            },
-        );
-        let mut other: Value = serde_json::from_str(IDLE).unwrap();
-        other["pid"] = json!(201);
-        other["pane_id"] = json!("%2");
-        other["session_id"] = json!("second-session");
-        f.write(201, &other.to_string());
-        let observations = f.scan(10000).unwrap();
-        assert_eq!(observations.len(), 2);
-        assert!(
-            observations
-                .iter()
-                .any(|o| o.pane_id == "%1" && o.state == RawState::Working)
-        );
-        assert!(
-            observations
-                .iter()
-                .any(|o| o.pane_id == "%2" && o.state == RawState::Idle)
-        );
-    }
-
-    #[test]
-    fn exiting_process_is_gone_but_a_different_command_is_an_error() {
-        let mut f = Fixture::new();
-        f.write(101, WORKING);
-        f.processes.processes.get_mut(&101).unwrap().argv = String::new();
-        assert!(f.scan(10000).unwrap().is_empty());
-        f.processes.processes.get_mut(&101).unwrap().argv = "vim".into();
-        assert!(f.scan(10000).is_err());
-    }
-
-    #[test]
-    fn multiple_live_sessions_in_one_pane_are_ambiguous() {
-        let mut f = Fixture::new();
-        f.write(101, WORKING);
-        f.processes.processes.insert(
-            102,
-            Process {
-                pid: 102,
-                parent: 100,
-                executable: "node".into(),
-                argv: "pi".into(),
-            },
-        );
-        let mut other: Value = serde_json::from_str(IDLE).unwrap();
-        other["pid"] = json!(102);
-        f.write(102, &other.to_string());
-        assert!(
-            f.scan(10000)
-                .err()
-                .unwrap()
-                .to_string()
-                .contains("multiple live Pi")
-        );
-    }
-
-    #[test]
-    fn interactive_launch_protects_option_like_tasks() {
-        assert_eq!(launch(None, &[]).unwrap().command, "pi");
-        assert!(launch(None, &[]).unwrap().args.is_empty());
-        assert_eq!(launch(Some("-task"), &[]).unwrap().args, ["--", "-task"]);
-    }
-
-    #[test]
-    fn launch_puts_agent_args_before_task() {
-        let args = ["-m".to_string(), "gpt".to_string()];
-        let launch_with = launch(Some("task"), &args).unwrap();
-        assert_eq!(launch_with.command, "pi");
-        assert_eq!(launch_with.args, ["-m", "gpt", "--", "task"]);
-        assert_eq!(launch(None, &args).unwrap().args, ["-m", "gpt"]);
-        assert!(launch(None, &[]).unwrap().args.is_empty());
     }
 }

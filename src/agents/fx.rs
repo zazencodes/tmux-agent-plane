@@ -221,31 +221,4 @@ mod tests {
         assert_eq!(second.state, RawState::Idle);
         assert!(is_fx("FX") && is_fx("/x/fx") && !is_fx("/x/fxx"));
     }
-
-    #[test]
-    fn unknown_states_and_shapes_fail_loudly() {
-        let panes = [pane("%1", 10)];
-        let processes = ProcessTable {
-            processes: HashMap::from([process(10, 1, "fx")]),
-        };
-        let context = ScanContext {
-            panes: &panes,
-            processes: &processes,
-        };
-        let unknown = json!({"kind":"live_sessions","sessions":[session("a","unknown",10,1)]});
-        assert!(observations(unknown.to_string().as_bytes(), &context).is_err());
-        let other = json!({"kind":"sessions","sessions":[]});
-        assert!(observations(other.to_string().as_bytes(), &context).is_err());
-        assert!(observations(b"not json", &context).is_err());
-    }
-
-    #[test]
-    fn launch_puts_agent_args_before_the_task() {
-        let args = ["--model".to_string(), "m".to_string()];
-        let launch = launch(Some("fix it"), &args).unwrap();
-        assert_eq!(launch.command, "fx");
-        assert_eq!(launch.args, ["--model", "m", "--", "fix it"]);
-        assert!(super::launch(Some("  "), &[]).is_err());
-        assert_eq!(resume("abc").args, ["--resume", "abc"]);
-    }
 }

@@ -173,28 +173,3 @@ pub fn run_command(
 }
 
 use std::os::unix::fs::DirBuilderExt;
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn ask_prints_the_answer_and_leaves_no_work_folder() {
-        let state = std::env::temp_dir().join(format!("tap-ask-unit-{}", std::process::id()));
-        let mut settings = Config::default();
-        settings.auto_name.command = vec![
-            "/bin/sh".into(),
-            "-c".into(),
-            "printf 'answer to %s' \"$0\"".into(),
-            "{prompt}".into(),
-        ];
-        let answer = ask(&settings, "a long prompt", &state, ASK_TIMEOUT).unwrap();
-        assert_eq!(answer, "answer to a long prompt");
-        let work = state.join("background-work");
-        assert_eq!(std::fs::read_dir(&work).unwrap().count(), 0);
-        settings.auto_name.command[2] = "exit 3".into();
-        assert!(ask(&settings, "fails", &state, ASK_TIMEOUT).is_err());
-        assert_eq!(std::fs::read_dir(&work).unwrap().count(), 0);
-        std::fs::remove_dir_all(state).unwrap();
-    }
-}

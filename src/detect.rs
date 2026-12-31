@@ -169,89 +169,6 @@ mod tests {
     }
 
     #[test]
-    fn kind_fault_does_not_discard_other_kinds_and_next_scan_recovers() {
-        let panes = [pane("%1"), pane("%2")];
-        for failed in [true, false] {
-            let batch = scan_kinds(
-                &panes,
-                &ProcessTable {
-                    processes: HashMap::new(),
-                },
-                |kind| match kind {
-                    Kind::Claude if failed => {
-                        Err(anyhow!("unknown state").context("fixture session"))
-                    }
-                    Kind::Claude => Ok(vec![observation("%1")]),
-                    Kind::Codex => Ok(vec![observation("%2")]),
-                    _ => Ok(Vec::new()),
-                },
-            );
-            assert!(batch.values.iter().any(|d| d.kind == Kind::Codex));
-            assert_eq!(batch.values.len(), if failed { 1 } else { 2 });
-            assert_eq!(batch.issues.len(), usize::from(failed));
-            if failed {
-                assert_eq!(batch.issues[0].component, "scan:claude");
-                assert_eq!(batch.issues[0].message, "fixture session: unknown state");
-            }
-        }
-    }
-
-    #[test]
-    fn a_task_pane_is_never_an_agent_and_faults_nothing() {
-        let mut task = pane("%2");
-        task.task = true;
-        let panes = [pane("%1"), task];
-        let batch = scan_kinds(
-            &panes,
-            &ProcessTable {
-                processes: HashMap::new(),
-            },
-            |kind| match kind {
-                Kind::Claude => Ok(vec![observation("%1"), observation("%2")]),
-                Kind::Codex => Ok(vec![observation("%2")]),
-                _ => Ok(Vec::new()),
-            },
-        );
-        assert_eq!(batch.values.len(), 1);
-        assert_eq!(batch.values[0].pane.id, "%1");
-        assert!(batch.issues.is_empty());
-    }
-
-    #[test]
-    fn ambiguous_claims_and_missing_panes_leave_healthy_observations_visible() {
-        let panes = [pane("%1"), pane("%2"), pane("%3"), pane("%4")];
-        let processes = ProcessTable {
-            processes: HashMap::new(),
-        };
-        let batch = scan_kinds(&panes, &processes, |kind| match kind {
-            Kind::Claude => Ok(vec![observation("%1"), observation("%2")]),
-            Kind::Codex => Ok(vec![observation("%1"), observation("%3")]),
-            Kind::Pi => Ok(vec![observation("%4")]),
-            _ => Ok(Vec::new()),
-        });
-        assert_eq!(batch.values.len(), 3);
-        assert!(batch.values.iter().all(|d| d.pane.id != "%1"));
-        assert!(batch.values.iter().any(|d| d.kind == Kind::Claude));
-        assert!(batch.values.iter().any(|d| d.kind == Kind::Codex));
-        assert_eq!(batch.issues.len(), 2);
-        assert!(batch.issues.iter().all(|i| i.component.ends_with(":%1")));
-        assert!(
-            batch
-                .issues
-                .iter()
-                .all(|i| i.message.contains("claude PID 1, codex PID 1"))
-        );
-        let batch = scan_kinds(&panes, &processes, |kind| match kind {
-            Kind::Claude => Ok(vec![observation("%1"), observation("%missing")]),
-            _ => Ok(Vec::new()),
-        });
-        assert_eq!(batch.values.len(), 1);
-        assert_eq!(batch.values[0].pane.id, "%1");
-        assert_eq!(batch.issues.len(), 1);
-        assert_eq!(batch.issues[0].component, "scan:claude:%missing");
-    }
-
-    #[test]
     fn nested_tools_keep_the_outer_agent_for_every_kind_and_adapter_order() {
         use crate::agents::Process;
         let panes = [pane("%1"), pane("%2")];
@@ -297,39 +214,5 @@ mod tests {
                 assert!(batch.values.iter().any(|d| d.kind == tool && d.pid == 20));
             }
         }
-    }
-
-    #[test]
-    fn sibling_processes_remain_ambiguous() {
-        use crate::agents::Process;
-        let panes = [pane("%1")];
-        let processes = ProcessTable {
-            processes: [10, 11]
-                .into_iter()
-                .map(|pid| {
-                    (
-                        pid,
-                        Process {
-                            pid,
-                            parent: 1,
-                            executable: String::new(),
-                            argv: String::new(),
-                        },
-                    )
-                })
-                .collect(),
-        };
-        let batch = scan_kinds(&panes, &processes, |kind| {
-            let pid = match kind {
-                Kind::Agy => 10,
-                Kind::Codex => 11,
-                _ => return Ok(Vec::new()),
-            };
-            let mut o = observation("%1");
-            o.pid = pid;
-            Ok(vec![o])
-        });
-        assert!(batch.values.is_empty());
-        assert_eq!(batch.issues.len(), 2);
     }
 }

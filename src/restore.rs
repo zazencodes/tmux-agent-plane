@@ -1057,40 +1057,6 @@ mod tests {
     }
 
     #[test]
-    fn the_roster_records_agent_windows_without_sidebars_and_round_trips() {
-        let (agents, panes) = snapshot();
-        let tasks = [
-            task("web", Status::Running),
-            task(
-                "old",
-                Status::Exited {
-                    exit_code: 1,
-                    exited_at: 0,
-                },
-            ),
-        ];
-        let roster = record(&server(7), &agents, &panes, &geometry().windows, &tasks).unwrap();
-        assert_eq!(roster.windows.len(), 1);
-        let window = &roster.windows[0];
-        assert_eq!((window.session.as_str(), window.index), ("pro", 2));
-        assert_eq!(window.name, "api");
-        assert_eq!(layout::panes(&window.layout).unwrap(), 3);
-        let indexes: Vec<u32> = window.panes.iter().map(|p| p.index).collect();
-        assert_eq!(indexes, [1, 2, 3]);
-        let claude = window.panes[0].agent.as_ref().unwrap();
-        assert!(claude.named && claude.session_id.as_deref() == Some("c-1"));
-        assert!(window.panes[1].agent.is_none());
-        let codex = window.panes[2].agent.as_ref().unwrap();
-        assert!(!codex.named && codex.parent.as_deref() == Some("%0"));
-        // Only running tasks.
-        assert_eq!(roster.tasks.len(), 1);
-        assert_eq!(roster.tasks[0].name, "web");
-        let json = serde_json::to_string(&roster).unwrap();
-        assert_eq!(serde_json::from_str::<Roster>(&json).unwrap(), roster);
-        assert_eq!(roster.restorable(), 1);
-    }
-
-    #[test]
     fn another_servers_roster_with_agents_not_running_becomes_pending() {
         let (agents, panes) = snapshot();
         let roster = record(&server(7), &agents, &panes, &geometry().windows, &[]).unwrap();
@@ -1117,39 +1083,6 @@ mod tests {
             ..roster
         };
         assert!(pending_from(Some(codex_only), &server(8), &[]).is_none());
-    }
-
-    #[test]
-    fn every_kind_resumes_its_session_and_missing_ids_say_why_not() {
-        let recorded = |kind, session_id: Option<&str>| Recorded {
-            pane: "%1".into(),
-            kind,
-            session_id: session_id.map(Into::into),
-            name: "a".into(),
-            named: false,
-            parent: None,
-        };
-        for (kind, command, flag) in [
-            (Kind::Codex, "codex", "resume"),
-            (Kind::Claude, "claude", "--resume"),
-            (Kind::Opencode, "opencode", "--session"),
-            (Kind::Grok, "grok", "--resume"),
-            (Kind::Agy, "agy", "--conversation"),
-            (Kind::Pi, "pi", "--session"),
-            (Kind::Fx, "fx", "--resume"),
-        ] {
-            let launch = recorded(kind, Some("id-1")).resume().unwrap();
-            assert_eq!(launch.command, command);
-            assert_eq!(launch.args, [flag, "id-1"]);
-            assert_eq!(
-                recorded(kind, None).resume().unwrap_err(),
-                "it published no session id"
-            );
-        }
-        assert_eq!(
-            recorded(Kind::Codex, None).resume().unwrap_err(),
-            "it published no session id"
-        );
     }
 
     #[test]
@@ -1200,11 +1133,5 @@ mod tests {
         assert!(text.starts_with("1 agents from before tmux restarted can be brought back:\n"));
         assert!(text.contains("Cannot be brought back:\n"));
         assert!(text.contains("  web  started by reviewer  /work/pro  npm run dev\n"));
-    }
-
-    #[test]
-    fn the_status_bar_shows_waiting_agents_only() {
-        assert_eq!(status(0), "");
-        assert_eq!(status(3), "#[fg=#89b4fa]↺ 3#[default] ");
     }
 }

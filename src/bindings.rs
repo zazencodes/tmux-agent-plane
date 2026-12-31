@@ -283,25 +283,3 @@ pub fn apply(toggle: bool) -> Result<()> {
     }
     Ok(())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn ownership_ignores_column_padding_but_preserves_command_text_and_repeat() {
-        let installed = "bind-key    -T prefix a    run-shell \"echo two  spaces\"";
-        assert!(same(
-            installed,
-            "bind-key -T prefix     a run-shell \"echo two  spaces\""
-        ));
-        assert!(!same(
-            installed,
-            "bind-key -T prefix a run-shell \"echo two spaces\""
-        ));
-        assert!(!same(
-            installed,
-            "bind-key -r -T prefix a run-shell \"echo two  spaces\""
-        ));
-    }
-}

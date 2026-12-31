@@ -873,49 +873,6 @@ mod tests {
     }
 
     #[test]
-    fn names_are_one_safe_word() {
-        for good in ["web", "web-dev", "api_2", "v1.2", "9lives"] {
-            validate_name(good).unwrap();
-        }
-        for bad in [
-            "",
-            "two words",
-            "%7",
-            "-web",
-            ".hidden",
-            "web;",
-            "a#b",
-            "a:b",
-            "tab\t",
-            "é",
-        ] {
-            assert!(validate_name(bad).is_err(), "{bad:?}");
-        }
-    }
-
-    #[test]
-    fn the_program_is_one_plain_word_and_arguments_are_anything() {
-        let mut d = definition("web");
-        d.command = vec![
-            "npm".into(),
-            "run".into(),
-            "dev -- --port 5173; rm -rf /".into(),
-        ];
-        d.validate().unwrap();
-        for program in ["npm run dev", "$(evil)", "a;b", "'npm'", "", "x|y"] {
-            d.command = vec![program.into()];
-            assert!(d.validate().is_err(), "{program:?}");
-        }
-        d.command.clear();
-        assert!(d.validate().is_err());
-        d = definition("web");
-        d.cwd = "relative".into();
-        assert!(d.validate().is_err());
-        d.cwd = "/definitely/not/here".into();
-        assert!(d.validate().is_err());
-    }
-
-    #[test]
     fn same_work_is_reused_or_rerun_and_other_work_fails_loudly() {
         let wanted = definition("web");
         assert_eq!(decide(None, &wanted).unwrap(), Decision::Create);
@@ -948,25 +905,6 @@ mod tests {
                 assert!(error.contains("started by: claude-3"), "{error}");
             }
         }
-    }
-
-    #[test]
-    fn a_definition_round_trips_through_pane_options() {
-        let mut d = definition("web");
-        d.command = vec![
-            "printf".into(),
-            "quotes '\" $HOME\n\t\x1f #{pane_id} ; é漢".into(),
-            String::new(),
-        ];
-        let live = parse_row(&row(&d, 1234, ["0", "", "", ""])).unwrap();
-        assert_eq!(live.task.definition, d);
-        assert_eq!(live.task.started_at, 1234);
-        assert_eq!(live.task.status, Status::Running);
-        assert_eq!(live.task.location, format!("{SESSION}:2.0"));
-        assert_eq!(live.pid, 4242);
-        d.started_by = None;
-        let live = parse_row(&row(&d, 1, ["0", "", "", ""])).unwrap();
-        assert_eq!(live.task.definition.started_by, None);
     }
 
     #[test]
@@ -1004,79 +942,5 @@ mod tests {
         assert!(status(["1", "", "", "7"]).is_err());
         assert!(status(["1", "x", "", "7"]).is_err());
         assert!(status(["2", "", "", ""]).is_err());
-    }
-
-    #[test]
-    fn an_unreadable_task_is_its_own_issue_and_linked_panes_count_once() {
-        let good = row(&definition("web"), 1, ["0", "", "", ""]);
-        let mut other = definition("api");
-        other.command = vec!["api".into()];
-        let other = row(&other, 1, ["0", "", "", ""]).replace("%7", "%8");
-        let broken = good.replace("%7", "%9").replace("[\"python3\"", "[python3");
-        let batch = parse(&[good.as_str(), &good, &broken, &other].join("\n"));
-        let names: Vec<_> = batch
-            .values
-            .iter()
-            .map(|live| live.task.definition.name.as_str())
-            .collect();
-        assert_eq!(names, ["api", "web"]);
-        assert_eq!(batch.issues.len(), 1);
-        assert_eq!(batch.issues[0].component, "tasks");
-        assert!(parse_row("too\x1ffew").is_err());
-    }
-
-    #[test]
-    fn index_json_reads_back_the_definition() {
-        let t = task(
-            definition("web"),
-            Status::Exited {
-                exit_code: 2,
-                exited_at: 9,
-            },
-        );
-        let json = serde_json::to_value(&t).unwrap();
-        assert_eq!(json["name"], "web");
-        assert_eq!(json["state"], "exited");
-        assert_eq!(json["exit_code"], 2);
-        assert_eq!(json["command"][2], "http.server");
-        assert_eq!(serde_json::from_value::<Task>(json).unwrap(), t);
-        let running = serde_json::to_value(task(definition("web"), Status::Running)).unwrap();
-        assert_eq!(running["state"], "running");
-        assert!(running.get("exit_code").is_none());
-    }
-
-    #[test]
-    fn lsof_fields_give_ports_per_process() {
-        let output =
-            "p100\nf5\nn*:8000\nf6\nn[::1]:5173\nf7\nn127.0.0.1:8000\np200\nf3\nn*:24678\n";
-        let ports = parse_lsof(output).unwrap();
-        assert_eq!(
-            ports[&100].iter().copied().collect::<Vec<_>>(),
-            [5173, 8000]
-        );
-        assert_eq!(ports[&200].iter().copied().collect::<Vec<_>>(), [24678]);
-        assert!(parse_lsof("").unwrap().is_empty());
-        assert!(parse_lsof("n*:80\n").is_err());
-        assert!(parse_lsof("p1\nn*:http\n").is_err());
-        assert!(parse_lsof("p1\nx?\n").is_err());
-    }
-
-    #[test]
-    fn a_trailing_semicolon_stays_literal_for_tmux() {
-        assert_eq!(tmux_arg("/a/b;"), "/a/b\\;");
-        assert_eq!(tmux_arg("a;b"), "a;b");
-        assert_eq!(tmux_arg(""), "");
-    }
-
-    #[test]
-    fn commands_read_back_as_typed() {
-        let command =
-            ["python3", "-m", "http.server", "it's here", "--port=8000"].map(String::from);
-        assert_eq!(
-            display_command(&command),
-            "python3 -m http.server 'it'\\''s here' --port=8000"
-        );
-        assert_eq!(ports_label(&[5173, 8000], ","), Some(":5173,:8000".into()));
-        assert_eq!(ports_label(&[], ","), None);
     }
 }

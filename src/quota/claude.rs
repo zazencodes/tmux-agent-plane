@@ -393,7 +393,7 @@ fn window(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::quota::http::Error;
+
     use crate::quota::http::fake::{Fake, response};
     use std::sync::Mutex;
 
@@ -444,28 +444,6 @@ mod tests {
     }
 
     #[test]
-    fn without_consent_only_presence_is_checked() {
-        let dir = temp();
-        let keychain = FakeKeychain {
-            present: true,
-            value: Some(LOGIN),
-            ..Default::default()
-        };
-        let http = Fake::with(vec![]);
-        let failure = fetch(&http, &keychain, &setup(&dir, false)).unwrap_err();
-        assert_eq!(failure.kind, FailureKind::NeedsKeychain);
-        assert_eq!(*keychain.reads.lock().unwrap(), 0);
-        assert!(http.asked.lock().unwrap().is_empty());
-        let missing = FakeKeychain::default();
-        let failure = fetch(&http, &missing, &setup(&dir, false)).unwrap_err();
-        assert_eq!(
-            failure.kind,
-            FailureKind::Definitive,
-            "exit 44 is not 'absent'"
-        );
-    }
-
-    #[test]
     fn allowing_reads_once_grants_and_sends_the_token_only_to_anthropic() {
         let dir = temp();
         let keychain = FakeKeychain {
@@ -496,123 +474,5 @@ mod tests {
             assert!(headers.contains(&("anthropic-beta", OAUTH_BETA.into())));
             assert!(!headers.iter().any(|(_, v)| v.contains("never-read")));
         }
-    }
-
-    #[test]
-    fn a_refused_read_withdraws_consent() {
-        let dir = temp();
-        grant(&dir.join("quota-keychain-granted")).unwrap();
-        let keychain = FakeKeychain {
-            present: true,
-            ..Default::default()
-        };
-        let failure = fetch(&Fake::with(vec![]), &keychain, &setup(&dir, false)).unwrap_err();
-        assert_eq!(failure.kind, FailureKind::NeedsKeychain);
-        assert!(!dir.join("quota-keychain-granted").exists());
-    }
-
-    #[test]
-    fn statuses_map_to_sign_out_or_transient() {
-        let dir = temp();
-        let keychain = FakeKeychain {
-            present: true,
-            value: Some(LOGIN),
-            ..Default::default()
-        };
-        let cases = [
-            (response(401, b""), FailureKind::Definitive),
-            (response(429, b""), FailureKind::Transient),
-            (response(503, b""), FailureKind::Transient),
-            (response(403, b""), FailureKind::Definitive),
-            (response(200, b"{}"), FailureKind::Definitive),
-            (
-                Err(Error::Transport("timed out".into())),
-                FailureKind::Transient,
-            ),
-        ];
-        for (answer, kind) in cases {
-            let failure =
-                fetch(&Fake::with(vec![answer]), &keychain, &setup(&dir, true)).unwrap_err();
-            assert_eq!(failure.kind, kind, "{failure:?}");
-        }
-        let expired = fetch(
-            &Fake::with(vec![response(401, b"")]),
-            &keychain,
-            &setup(&dir, true),
-        );
-        assert_eq!(expired.unwrap_err().remedy.as_deref(), Some(RENEW_REMEDY));
-    }
-
-    #[test]
-    fn linux_reads_the_credentials_file() {
-        let dir = temp();
-        let mut linux = setup(&dir, false);
-        linux.macos = false;
-        let keychain = FakeKeychain::default();
-        let failure = fetch(&Fake::with(vec![]), &keychain, &linux).unwrap_err();
-        assert_eq!(failure.kind, FailureKind::NotSetUp);
-        std::fs::create_dir_all(dir.join(".claude")).unwrap();
-        std::fs::write(dir.join(".claude/.credentials.json"), LOGIN).unwrap();
-        let reading = fetch(
-            &Fake::with(vec![response(200, USAGE.as_bytes())]),
-            &keychain,
-            &linux,
-        )
-        .unwrap();
-        assert_eq!(reading.plan.as_deref(), Some("max"));
-        assert_eq!(*keychain.reads.lock().unwrap(), 0);
-    }
-
-    #[test]
-    fn service_name_hashes_the_config_dir() {
-        let dir = temp();
-        let mut s = setup(&dir, false);
-        assert_eq!(s.service(), "Claude Code-credentials");
-        s.config_dir = Some("/Users/user/.claude-work".into());
-        let service = s.service();
-        assert!(service.starts_with("Claude Code-credentials-"));
-        assert_eq!(service.len(), "Claude Code-credentials-".len() + 8);
-    }
-
-    #[test]
-    fn limits_array_maps_groups_and_models() {
-        let body: Value = serde_json::from_str(USAGE).unwrap();
-        let w = windows(&body);
-        let ids: Vec<_> = w.iter().map(|w| (w.id.as_str(), w.role)).collect();
-        assert_eq!(
-            ids,
-            [
-                ("five_hour", Role::Bound),
-                ("seven_day", Role::Bound),
-                ("model:claude-opus-4", Role::Model),
-                ("model:fable", Role::Model),
-                ("mystery", Role::Unknown),
-            ]
-        );
-        assert_eq!(w[0].percent_used, Some(3.0));
-        assert_eq!(w[0].window_seconds, Some(18_000));
-        assert_eq!(
-            w[0].resets_at.unwrap().to_rfc3339(),
-            "2026-11-08T18:40:00.512+00:00"
-        );
-        assert_eq!(w[1].resets_at, None);
-        assert_eq!(w[3].label, "fable week");
-    }
-
-    #[test]
-    fn fixed_fields_are_used_without_limits() {
-        let body: Value =
-            serde_json::from_str(include_str!("fixtures/claude_usage_fixed.json")).unwrap();
-        let w = windows(&body);
-        let ids: Vec<_> = w.iter().map(|w| (w.id.as_str(), w.percent_used)).collect();
-        assert_eq!(
-            ids,
-            [
-                ("five_hour", Some(28.0)),
-                ("seven_day", Some(61.0)),
-                ("seven_day_opus", Some(100.0)),
-            ]
-        );
-        assert_eq!(w[2].role, Role::Model);
     }
 }

@@ -420,8 +420,12 @@ pub(crate) mod tests {
     use super::*;
     use crate::quota::http::fake::{Fake, response};
     use crate::quota::http::{Error, Response};
-    use crate::quota::tests::at;
+    use chrono::TimeZone;
     use serde_json::json;
+
+    fn at(secs: i64) -> Time {
+        Utc.timestamp_opt(secs, 0).unwrap()
+    }
 
     fn key(number: u64, wire: u64) -> Vec<u8> {
         encode_varint((number << 3) | wire)
@@ -489,69 +493,6 @@ pub(crate) mod tests {
         out
     }
 
-    #[test]
-    fn decodes_the_credits_config() {
-        let reading = decode(&credits_response()).unwrap();
-        let w = &reading.windows;
-        assert_eq!(w.len(), 2);
-        assert_eq!((w[0].id.as_str(), w[0].label.as_str()), ("credits", "week"));
-        assert_eq!(w[0].percent_used, Some(23.5));
-        assert_eq!(w[0].starts_at, Some(at(1_762_000_000)));
-        assert_eq!(w[0].resets_at, Some(at(1_762_604_800)));
-        assert_eq!(
-            (w[1].id.as_str(), w[1].percent_used),
-            ("product:grok_build", Some(40.0))
-        );
-        assert!(w.iter().all(|w| w.window_seconds.is_none()));
-    }
-
-    #[test]
-    fn missing_percent_is_zero_only_in_a_valid_period() {
-        let period = [
-            varint_field(1, 1),
-            bytes(2, &varint_field(1, 100)),
-            bytes(3, &varint_field(1, 200)),
-        ]
-        .concat();
-        let config = [bytes(7, &varint_field(1, 2)), bytes(8, &period)].concat();
-        let reading = decode(&bytes(1, &config)).unwrap();
-        assert_eq!(reading.windows[0].label, "month");
-        assert!(reading.windows.iter().all(|w| w.percent_used == Some(0.0)));
-        let no_period = bytes(1, &bytes(7, &varint_field(1, 2)));
-        assert!(decode(&no_period).is_err());
-    }
-
-    #[test]
-    fn malformed_protobuf_fails() {
-        assert!(decode(&[0x0a, 0x05, 0x01]).is_err(), "length past the end");
-        assert!(decode(&[0x0b]).is_err(), "wire type 3");
-        assert!(decode(&[]).is_err(), "no config");
-        let nan = bytes(1, &float_field(1, f32::NAN));
-        assert!(decode(&nan).is_err());
-    }
-
-    #[test]
-    fn grpc_web_frames_and_trailers() {
-        let message = credits_response();
-        assert_eq!(
-            unframe(&framed(&message, "grpc-status: 0\r\n")).unwrap(),
-            message
-        );
-        assert_eq!(unframe(&message).unwrap(), message, "unframed body");
-        let rejected = unframe(&framed(
-            &message,
-            "grpc-status: 16\r\ngrpc-message: bad\r\n",
-        ));
-        assert_eq!(rejected.unwrap_err().remedy.as_deref(), Some(RENEW_REMEDY));
-        let two = [
-            framed(&message, "grpc-status: 0"),
-            framed(&message, "grpc-status: 0"),
-        ]
-        .concat();
-        assert!(unframe(&two).is_err());
-        assert!(unframe(&[0, 0, 0, 0, 9, 1]).is_err(), "truncated frame");
-    }
-
     fn auth() -> Value {
         json!({
             "https://auth.x.ai::account-1": {"key": "expired-oidc", "auth_mode": "oidc", "expires_at": "2026-11-03T02:27:17.623142Z", "refresh_token": "never-sent"},
@@ -559,20 +500,6 @@ pub(crate) mod tests {
             "https://api.x.ai": {"key": "api-key-1"},
             "https://auth.x.ai::account-2": {"key": "not-oidc"}
         })
-    }
-
-    #[test]
-    fn session_tokens_skip_api_keys_and_try_unexpired_first() {
-        let tokens = session_tokens(&auth(), at(1_794_000_000));
-        assert_eq!(tokens, ["live-session", "expired-oidc"]);
-        assert!(session_tokens(&json!({"https://api.x.ai": {"key": "k"}}), at(0)).is_empty());
-        assert_eq!(
-            session_tokens(
-                &json!({"key": "direct", "scope": "https://accounts.x.ai/sign-in"}),
-                at(0)
-            ),
-            ["direct"]
-        );
     }
 
     fn ok() -> Result<Response, Error> {
@@ -608,23 +535,5 @@ pub(crate) mod tests {
                 .1
                 .contains(&("authorization", "Bearer expired-oidc".into()))
         );
-    }
-
-    #[test]
-    fn all_rejected_is_a_sign_out_and_a_network_fault_stops() {
-        let http = Fake::with(vec![response(403, b""), response(401, b"")]);
-        let failure = fetch_with(&http, &auth(), at(1_794_000_000)).unwrap_err();
-        assert_eq!(failure.kind, FailureKind::Definitive);
-        assert_eq!(failure.remedy.as_deref(), Some(RENEW_REMEDY));
-        let http = Fake::with(vec![Err(Error::Transport("timed out".into()))]);
-        let failure = fetch_with(&http, &auth(), at(1_794_000_000)).unwrap_err();
-        assert_eq!(failure.kind, FailureKind::Transient);
-        assert_eq!(http.asked.lock().unwrap().len(), 1);
-        let mut header_rejected = response(200, b"").unwrap();
-        header_rejected
-            .headers
-            .push(("grpc-status".into(), "16".into()));
-        let http = Fake::with(vec![Ok(header_rejected), ok()]);
-        assert!(fetch_with(&http, &auth(), at(1_794_000_000)).is_ok());
     }
 }

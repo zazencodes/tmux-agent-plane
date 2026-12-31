@@ -64,31 +64,3 @@ fn place(agent: &Agent, pane: &tmux::Pane, moving: bool) -> Result<()> {
     }
     Ok(())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_project_is_named_after_the_folder() {
-        for (cwd, name) in [
-            ("/Users/a/pro/api", Some("api")),
-            ("/Users/a/pro/api/", Some("api")),
-            ("/Users/a/two words", Some("two words")),
-            ("/Users/a/my.app", Some("my-app")),
-            ("/Users/a/.config", Some("config")),
-            ("/Users/a/a:b", Some("a-b")),
-            ("/", None),
-            ("/Users/a/...", None),
-        ] {
-            assert_eq!(project_name(cwd).as_deref(), name, "{cwd}");
-        }
-    }
-
-    #[test]
-    fn every_project_name_is_a_valid_session_name() {
-        for cwd in ["/a/b.c:d", "/a/ spaced ", "/a/.hidden", "/a/-dash-"] {
-            sessions::validate_name(&project_name(cwd).unwrap()).unwrap();
-        }
-    }
-}

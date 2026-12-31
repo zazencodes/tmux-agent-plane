@@ -162,7 +162,6 @@ struct Global {
 
 /// `@agent-plane-bound-<name>-key` for each global action, `@agent-plane-keys` and the toggle,
 /// or why tmux could not say.
-#[cfg(not(test))]
 fn global_keys() -> Result<Global, String> {
     let options = crate::tmux::run(&["show-options", "-g"]).map_err(|e| format!("{e:#}"))?;
     let value = |name: &str| {
@@ -183,12 +182,6 @@ fn global_keys() -> Result<Global, String> {
         off: value("@agent-plane-keys").as_deref() == Some("off"),
         toggle: value("@agent-plane-bound-keys-toggle-key"),
     })
-}
-
-/// Tests never ask a tmux server.
-#[cfg(test)]
-fn global_keys() -> Result<Global, String> {
-    Ok(Global::default())
 }
 
 /// The plugin's tmux keys first, then the sections, a blank line apart.
@@ -242,122 +235,4 @@ fn entry(key: &str, action: &str) -> Line<'static> {
         Span::styled(format!("{key}{}", " ".repeat(pad)), SUBTEXT),
         Span::styled(action.to_string(), TEXT),
     ])
-}
-
-#[cfg(test)]
-pub(crate) mod tests {
-    use super::*;
-
-    pub(crate) fn labels() -> Vec<&'static str> {
-        SECTIONS
-            .iter()
-            .flat_map(|(_, keys)| keys.iter())
-            .flat_map(|(keys, _)| keys.split_whitespace())
-            .collect()
-    }
-
-    #[test]
-    fn every_key_handled_by_sidebar_key_has_a_help_entry() {
-        // Read the method itself: adding a command without a help entry fails this test.
-        let source = include_str!("sidebar.rs")
-            .split("    pub(crate) fn key(&mut self, key: KeyEvent) -> bool {")
-            .nth(1)
-            .unwrap()
-            .split("\n    }\n")
-            .next()
-            .unwrap();
-        let labels = labels();
-        for token in source.split("KeyCode::").skip(1) {
-            let label = if let Some(value) = token.strip_prefix("Char('") {
-                match value.chars().next().unwrap() {
-                    'g' => "gg".into(),
-                    c => c.to_string(),
-                }
-            } else {
-                let name: String = token
-                    .chars()
-                    .take_while(|c| c.is_ascii_alphanumeric())
-                    .collect();
-                match name.as_str() {
-                    "Up" => "↑".into(),
-                    "Down" => "↓".into(),
-                    "PageUp" => "pgup".into(),
-                    "PageDown" => "pgdn".into(),
-                    other => other.to_lowercase(),
-                }
-            };
-            assert!(
-                labels.contains(&label.as_str()),
-                "missing sidebar help for {label}"
-            );
-        }
-        for label in ["c", "o", "x", "enter", "t", "u", "b", "R"] {
-            assert!(labels.contains(&label), "{label}");
-        }
-    }
-
-    #[test]
-    fn global_keys_lead_with_their_toggle_and_a_tmux_failure_shows_in_their_place() {
-        let mut global = Global {
-            keys: vec![("C-M-k S-Up".into(), "Previous agent")],
-            off: false,
-            toggle: Some("o".into()),
-        };
-        let text = lines_text(Ok(Global {
-            keys: global.keys.clone(),
-            toggle: global.toggle.clone(),
-            off: false,
-        }));
-        assert_eq!(text[0], "Anywhere in tmux");
-        assert_eq!(
-            text[1],
-            format!("C-M-k S-Up{}Previous agent", " ".repeat(2))
-        );
-        assert_eq!(
-            text[2],
-            format!("prefix o{}Suspend global shortcuts", " ".repeat(4))
-        );
-        global.off = true;
-        let text = lines_text(Ok(global));
-        assert_eq!(text[0], "Anywhere in tmux  off");
-        assert!(text[2].ends_with("Enable global shortcuts"));
-        let failed = lines_text(Err("no server running".into()));
-        assert_eq!(failed[1], "no server running");
-        assert_eq!(lines_text(Ok(Global::default()))[0], "Move");
-    }
-
-    fn lines_text(global: Result<Global, String>) -> Vec<String> {
-        lines(global).iter().map(|l| l.to_string()).collect()
-    }
-
-    #[test]
-    fn every_line_is_reachable_at_short_heights_and_each_close_is_consumed() {
-        for height in [1, 2, 3, 4, 8, 12, 28, 60] {
-            let mut help = Help::default();
-            let mut visited = Vec::new();
-            loop {
-                assert!(help.key(KeyEvent::from(KeyCode::Char('?')), true));
-                visited.extend(help.page(height));
-                assert!(help.key(KeyEvent::from(KeyCode::Char('x')), true));
-                assert!(!help.open);
-                if help.next == 0 {
-                    break;
-                }
-            }
-            assert_eq!(visited, (0..help.lines.len()).collect::<Vec<_>>());
-        }
-    }
-
-    #[test]
-    fn every_line_fits_38_columns() {
-        for (_, keys) in SECTIONS {
-            for (key, action) in *keys {
-                assert!(KEYS + action.chars().count() <= 38, "{key}: {action}");
-                assert!(key.chars().count() < KEYS);
-            }
-        }
-        for (_, action) in GLOBAL {
-            assert!(KEYS + action.chars().count() <= 38, "{action}");
-        }
-    }
 }

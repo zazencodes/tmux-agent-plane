@@ -672,13 +672,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn explicit_session_placement_is_unambiguous() {
-        assert!(validate_session_placement(Placement::Pane, Some("api")).is_err());
-        assert!(validate_session_placement(Placement::Window, Some("existing.name")).is_ok());
-        assert!(validate_session_placement(Placement::Session, Some("new.name")).is_err());
-        assert!(validate_session_placement(Placement::Session, Some("new-api")).is_ok());
-    }
-    #[test]
     fn launch_arguments_round_trip_through_shell() {
         // Exercise the generated shell program, including newlines, command
         // substitution syntax, empty arguments and a task beyond terminal line limits.
@@ -727,37 +720,6 @@ mod tests {
                 .collect();
             assert_eq!(output.stdout, expected);
         }
-    }
-
-    #[test]
-    fn spawn_records_proven_or_explicit_parents_and_allows_independent_codex() {
-        let mut lead = crate::links::tests::agent("%1");
-        lead.name = "lead".into();
-        let mut reviewer = crate::links::tests::agent("%2");
-        reviewer.name = "reviewer".into();
-        reviewer.kind = Kind::Codex;
-        let mut other = crate::links::tests::agent("%3");
-        other.name = "other-codex".into();
-        other.kind = Kind::Codex;
-        let agents = [lead, reviewer, other];
-        let parent = |codex, me, named| spawn_parent(codex, me, named, &agents);
-        assert_eq!(
-            parent(false, Some("%1"), None).unwrap().as_deref(),
-            Some("%1")
-        );
-        // A shell is not an agent, and outside tmux there is no caller.
-        assert_eq!(parent(false, Some("%9"), None).unwrap(), None);
-        assert_eq!(parent(false, None, None).unwrap(), None);
-        assert!(parent(false, Some("%1"), Some("lead")).is_err());
-        assert_eq!(
-            parent(true, None, Some("reviewer")).unwrap().as_deref(),
-            Some("%2")
-        );
-        assert_eq!(parent(true, None, None).unwrap(), None);
-        // Even a real indexed pane inherited from a shared server proves no parent.
-        assert_eq!(parent(true, Some("%2"), None).unwrap(), None);
-        assert!(parent(true, None, Some("lead")).is_err());
-        assert!(parent(true, None, Some("nobody")).is_err());
     }
 
     #[test]

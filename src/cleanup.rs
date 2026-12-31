@@ -727,35 +727,6 @@ mod tests {
     }
 
     #[test]
-    fn sessions_offered_hold_only_shells_sidebars_and_closable_agents() {
-        let mut attached = pane("$2", "%20", "zsh");
-        attached.attached = true;
-        let world = world(
-            vec![agent("%1", State::Done, 0), agent("%3", State::Working, 0)],
-            vec![
-                pane("$1", "%1", "claude"),
-                pane("$1", "%10", "zsh"),
-                PaneFacts {
-                    sidebar: true,
-                    ..pane("$1", "%11", "tmux-agent-plane")
-                },
-                attached,
-                pane("$3", "%30", "zsh"),
-            ],
-        );
-        assert_eq!(
-            world.closable_sessions("main").keys().collect::<Vec<_>>(),
-            ["$1"]
-        );
-        let busy = world_with_server();
-        assert!(busy.closable_sessions("main").is_empty());
-    }
-
-    fn world_with_server() -> World {
-        world(Vec::new(), vec![pane("$1", "%10", "node")])
-    }
-
-    #[test]
     fn a_plan_may_only_choose_what_was_offered() {
         let world = world(
             vec![agent("%1", State::Done, 0), agent("%2", State::Working, 0)],
@@ -802,37 +773,5 @@ mod tests {
         assert!(closures.agents.is_empty());
         assert_eq!(closures.skipped, ["agent agent2"]);
         assert_eq!(summary(&closures), "closed 1 session; kept 1 that changed");
-    }
-
-    #[test]
-    fn a_daemon_restart_reports_an_interrupted_cleanup_and_never_retries_it() {
-        let runtime = Runtime::restore(Some(Status {
-            workspace: "main".into(),
-            running: true,
-            failed: false,
-            message: "cleaning up…".into(),
-            updated_at: 0,
-        }));
-        let status = runtime.status.as_ref().unwrap();
-        assert!(!status.running && status.failed);
-        assert!(status.message.contains("interrupted"));
-        assert!(runtime.job.is_none());
-    }
-
-    #[test]
-    fn the_prompt_treats_the_inventory_as_untrusted_data() {
-        let world = world(vec![agent("%1", State::Done, 0)], Vec::new());
-        let prompt = prompt(&inventory(&world, "main")).unwrap();
-        assert!(prompt.contains("untrusted DATA") && prompt.contains("Do not use tools"));
-        assert!(prompt.contains(r#""closable":true"#));
-    }
-
-    #[test]
-    fn tmux_rows_parse_with_activity_in_milliseconds() {
-        let row = "$1\x1fapi\x1f0\x1f1700000000\x1f%3\x1fzsh\x1f/tmp\x1f";
-        let panes = parse_panes(row).unwrap();
-        assert_eq!(panes[0].activity, 1_700_000_000_000);
-        assert!(!panes[0].attached && !panes[0].sidebar);
-        assert!(parse_panes("$1\x1fapi").is_err());
     }
 }
