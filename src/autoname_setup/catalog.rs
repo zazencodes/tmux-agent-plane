@@ -122,7 +122,9 @@ fn fx_models(output: &str) -> Result<Vec<Model>> {
     #[derive(Deserialize)]
     struct FxModel {
         id: String,
-        name: String,
+        /// Some providers, such as a Codex subscription, list only IDs.
+        name: Option<String>,
+        #[serde(default)]
         efforts: Vec<String>,
     }
     let catalog: Catalog = serde_json::from_str(output).context("parsing fx models")?;
@@ -135,8 +137,8 @@ fn fx_models(output: &str) -> Result<Vec<Model>> {
         .models
         .into_iter()
         .map(|m| Model {
+            name: m.name.unwrap_or_else(|| m.id.clone()),
             id: m.id,
-            name: m.name,
             efforts: m.efforts,
         })
         .collect())
